@@ -1,1 +1,3 @@
 *.sqlite*
+!demo/
+!demo/demo.sqlite

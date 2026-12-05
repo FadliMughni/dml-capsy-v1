@@ -3,16 +3,21 @@
 /**
  * Entrypoint serverless Vercel untuk Laravel 12.
  *
- * Di Vercel, disk proyek hanya-baca; yang bisa ditulis hanya /tmp (dan isinya hilang
- * saat instance didaur ulang). Karena itu:
+ * Di Vercel, disk proyek hanya-baca; yang bisa ditulis hanya /tmp (isinya hilang saat
+ * instance didaur ulang). Karena itu:
  *  - cache config/route/view diarahkan ke /tmp lewat env di vercel.json;
- *  - mode DEMO (DB_CONNECTION=sqlite): database SQLite dibuat di /tmp lalu di-migrate + seed
- *    otomatis saat instance baru menyala. Data yang diinput pengunjung bisa hilang sewaktu-waktu.
+ *  - mode DEMO (DB_CONNECTION=sqlite): database jadi database/demo/demo.sqlite disalin ke /tmp
+ *    saat instance baru menyala. Migration TIDAK dijalankan di Vercel karena SQLite di runtime
+ *    vercel-php masih versi 3.7.17 (Laravel 12 butuh >= 3.35 untuk mengubah tabel).
+ *    Data yang diinput pengunjung bisa hilang sewaktu-waktu.
  *  - mode PRODUKSI: isi DB_CONNECTION/DB_HOST/... (MySQL/PostgreSQL online) di Environment
  *    Variables Vercel; blok SQLite di bawah otomatis dilewati.
+ *
+ * Membuat ulang database demo (jalankan di komputer lokal setelah mengubah migration/seeder):
+ *   Remove-Item database/demo/demo.sqlite; New-Item database/demo/demo.sqlite
+ *   $env:DB_DATABASE = "$PWD/database/demo/demo.sqlite"; php artisan migrate --force --seed; Remove-Item Env:DB_DATABASE
  */
 
-use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Http\Request;
 
 define('LARAVEL_START', microtime(true));
@@ -22,40 +27,24 @@ if (! is_dir($viewPath)) {
     @mkdir($viewPath, 0755, true);
 }
 
+$connection = getenv('DB_CONNECTION') ?: 'sqlite';
+$sqlitePath = getenv('DB_DATABASE') ?: '/tmp/database.sqlite';
+$demoDatabase = __DIR__.'/../database/demo/demo.sqlite';
+
+if ($connection === 'sqlite' && ! file_exists($sqlitePath)) {
+    if (is_file($demoDatabase)) {
+        // Salin ke file sementara dulu lalu rename, agar request lain tidak membaca file setengah jadi.
+        $tmp = $sqlitePath.'.'.getmypid().'.tmp';
+        if (copy($demoDatabase, $tmp)) {
+            rename($tmp, $sqlitePath);
+        }
+    } else {
+        error_log('[vercel] database/demo/demo.sqlite tidak ditemukan; halaman yang memakai database akan gagal.');
+    }
+}
+
 require __DIR__.'/../vendor/autoload.php';
 
 $app = require_once __DIR__.'/../bootstrap/app.php';
-
-$connection = getenv('DB_CONNECTION') ?: 'sqlite';
-$sqlitePath = getenv('DB_DATABASE') ?: '/tmp/database.sqlite';
-
-if ($connection === 'sqlite' && ! file_exists($sqlitePath)) {
-    // Kunci agar hanya satu proses yang menyiapkan database pada instance yang sama.
-    $lock = fopen($sqlitePath.'.lock', 'c');
-    flock($lock, LOCK_EX);
-
-    if (! file_exists($sqlitePath)) {
-        $building = $sqlitePath.'.building';
-        @unlink($building);
-        touch($building);
-
-        $kernel = $app->make(ConsoleKernel::class);
-        $kernel->bootstrap();
-        config(['database.connections.sqlite.database' => $building]);
-        $exitCode = $kernel->call('migrate', ['--force' => true, '--seed' => true]);
-        app('db')->purge('sqlite'); // tutup koneksi ke file sementara sebelum di-rename
-
-        if ($exitCode === 0) {
-            rename($building, $sqlitePath); // baru dipakai setelah migrate + seed selesai
-        } else {
-            error_log('[vercel] migrate --seed gagal: '.$kernel->output());
-        }
-
-        config(['database.connections.sqlite.database' => $sqlitePath]);
-    }
-
-    flock($lock, LOCK_UN);
-    fclose($lock);
-}
 
 $app->handleRequest(Request::capture());
