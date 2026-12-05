@@ -22,6 +22,6 @@ class ProductVariant extends Model
 
     public function typeLabel(): string
     {
-        return self::TYPES[$this->type] ?? ucfirst($this->type);
+        return isset(self::TYPES[$this->type]) ? __(self::TYPES[$this->type]) : ucfirst($this->type);
     }
 }

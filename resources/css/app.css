@@ -10,6 +10,55 @@
         'Segoe UI Symbol', 'Noto Color Emoji';
     --color-page: #0b0f19;
     --color-page-alt: #111726;
+    --color-page-deep: #070a11;
+    /* Teks/ikon di atas warna aksen (tombol merah/hijau) — selalu putih di kedua tema. */
+    --color-onaccent: #ffffff;
+}
+
+/* Varian `light:` → aktif saat website publik memakai tema terang (html.theme-light). */
+@custom-variant light (&:where(.theme-light, .theme-light *));
+
+html.dark { color-scheme: dark; }
+
+/*
+ * MODE TERANG website publik.
+ * Seluruh halaman publik dirancang dengan palet gelap (slate/putih). Daripada menambah varian
+ * di ratusan kelas, palet ditukar di sini: skala slate dibalik, "white" menjadi teks gelap,
+ * dan warna aksen terang (red-400, emerald-400, dst.) digelapkan agar kontras di latar terang.
+ * Hanya berlaku bila <html> memiliki kelas theme-light (diset di layouts/app.blade.php),
+ * sehingga backoffice tidak terpengaruh.
+ */
+html.theme-light {
+    color-scheme: light;
+    --color-page: #f8fafc;
+    --color-page-alt: #eef2f7;
+    --color-page-deep: #e6ebf2;
+
+    --color-white: #0f172a;
+    --color-slate-100: #0f172a;
+    --color-slate-200: #1e293b;
+    --color-slate-300: #334155;
+    --color-slate-400: #475569;
+    --color-slate-500: #64748b;
+    --color-slate-600: #94a3b8;
+    --color-slate-700: #cbd5e1;
+    --color-slate-800: #e2e8f0;
+    --color-slate-900: #ffffff;
+    --color-slate-950: #ffffff;
+
+    --color-red-100: #7f1d1d;
+    --color-red-200: #991b1b;
+    --color-red-300: #b91c1c;
+    --color-red-400: #dc2626;
+    --color-red-950: #fef2f2;
+
+    --color-emerald-300: #065f46;
+    --color-emerald-400: #047857;
+    --color-emerald-900: #d1fae5;
+    --color-emerald-950: #ecfdf5;
+
+    --color-amber-300: #92400e;
+    --color-amber-400: #b45309;
 }
 
 /*
@@ -34,9 +83,9 @@
     }
     .btn-sm { @apply px-3.5 py-2 text-xs rounded-lg; }
     .btn-lg { @apply px-7 py-3.5 text-base; }
-    .btn-primary { @apply bg-red-600 text-white hover:bg-red-500; }
+    .btn-primary { @apply bg-red-600 text-onaccent hover:bg-red-500; }
     .btn-secondary { @apply border border-slate-600 bg-transparent text-slate-100 hover:border-slate-400 hover:bg-slate-800; }
-    .btn-wa { @apply bg-emerald-600 text-white hover:bg-emerald-500; }
+    .btn-wa { @apply bg-emerald-600 text-onaccent hover:bg-emerald-500; }
     .btn-link { @apply inline-flex items-center gap-1.5 text-sm font-bold text-red-400 hover:text-red-300 underline-offset-4 hover:underline; }
     .btn-danger-link { @apply text-sm font-semibold text-slate-400 hover:text-red-400 underline-offset-4 hover:underline; }
 
@@ -56,7 +105,7 @@
         @apply inline-flex cursor-pointer select-none items-center gap-1.5 rounded-full border border-slate-700 px-3 py-1.5 text-xs font-semibold
             text-slate-300 transition-colors hover:border-slate-500 hover:text-white;
     }
-    .chip-active, .peer:checked + .chip { @apply border-red-500 bg-red-600 text-white; }
+    .chip-active, .peer:checked + .chip { @apply border-red-500 bg-red-600 text-onaccent; }
     .peer:focus-visible + .chip { @apply ring-2 ring-red-400 ring-offset-2 ring-offset-page; }
     .tag { @apply inline-flex items-center rounded-md bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-200; }
 }

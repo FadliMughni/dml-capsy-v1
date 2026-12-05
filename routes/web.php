@@ -7,8 +7,10 @@ use App\Http\Controllers\Backoffice\Marketing;
 use App\Http\Controllers\Backoffice\NotificationController;
 use App\Http\Controllers\Backoffice\RoleController;
 use App\Http\Controllers\CompanyController;
+use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\OrderListController;
 use App\Http\Controllers\ProductController;
+use App\Support\Locales;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -22,6 +24,9 @@ Route::get('/', [CompanyController::class, 'index'])->name('home');
 Route::get('/profil-perusahaan', [CompanyController::class, 'about'])->name('about');
 Route::get('/kontak', [CompanyController::class, 'contact'])->name('contact');
 Route::get('/member', [CompanyController::class, 'memberPortal'])->name('member.portal');
+
+// Pilihan bahasa website publik
+Route::get('/bahasa/{locale}', LocaleController::class)->whereIn('locale', array_keys(Locales::SUPPORTED))->name('locale.switch');
 
 // PBI 05 & PBI 06 - Katalog Produk (+ Panduan Memilih Material), Filter, Pencarian, & Detail
 Route::get('/katalog', [ProductController::class, 'index'])->name('catalog.index');

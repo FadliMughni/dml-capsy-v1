@@ -8,7 +8,7 @@
         <img src="{{ $product->displayImageUrl() }}" alt="{{ $product->displayImageAlt() }}" loading="lazy"
              class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105">
         @if ($product->badge)
-            <span class="absolute left-3 top-3 rounded-md bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">{{ $product->badge }}</span>
+            <span class="absolute left-3 top-3 rounded-md bg-red-600 px-2 py-0.5 text-[11px] font-bold text-onaccent">{{ $product->badge }}</span>
         @endif
     </a>
 
@@ -22,24 +22,24 @@
 
         <dl class="mt-4 space-y-1.5 border-t border-slate-800 pt-4 text-xs">
             <div class="flex items-center justify-between gap-2">
-                <dt class="text-slate-400">Suhu kerja</dt>
+                <dt class="text-slate-400">{{ __('Suhu kerja') }}</dt>
                 <dd class="font-semibold text-slate-200">{{ $product->temperature_range ?? '—' }}</dd>
             </div>
             @if ($primary)
-                <x-resistance-meter label="Tahan minyak" :level="$primary['oil']" />
-                <x-resistance-meter label="Tahan ozon & cuaca" :level="$primary['weather']" />
-                <x-resistance-meter label="Tahan abrasi" :level="$primary['abrasion']" />
+                <x-resistance-meter :label="__('Tahan minyak')" :level="$primary['oil']" />
+                <x-resistance-meter :label="__('Tahan ozon & cuaca')" :level="$primary['weather']" />
+                <x-resistance-meter :label="__('Tahan abrasi')" :level="$primary['abrasion']" />
             @endif
         </dl>
         @if (! $primary)
-            <p class="mt-2 text-xs text-slate-400">Sifat ketahanan disesuaikan formula kompon — lihat detail.</p>
+            <p class="mt-2 text-xs text-slate-400">{{ __('Sifat ketahanan disesuaikan formula kompon — lihat detail.') }}</p>
         @elseif (count($product->materialKeys()) > 1)
-            <p class="mt-2 text-[11px] text-slate-500">Ketahanan untuk {{ $primary['short'] }}; material lain tersedia sesuai kebutuhan.</p>
+            <p class="mt-2 text-[11px] text-slate-500">{{ __('Ketahanan untuk :material; material lain tersedia sesuai kebutuhan.', ['material' => $primary['short']]) }}</p>
         @endif
 
         <div class="mt-auto flex flex-wrap items-center gap-3 pt-5">
             <x-add-to-order-button :product="$product" class="flex-1" />
-            <a href="{{ route('catalog.show', $product->slug) }}" class="btn-link text-xs">Detail<span class="sr-only"> {{ $product->name }}</span></a>
+            <a href="{{ route('catalog.show', $product->slug) }}" class="btn-link text-xs">{{ __('Detail') }}<span class="sr-only"> {{ $product->name }}</span></a>
         </div>
     </div>
 </article>

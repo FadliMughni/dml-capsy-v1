@@ -91,7 +91,7 @@ final class MaterialGuide
 
     public static function filterLabel(string $key): string
     {
-        return $key === self::CUSTOM_KEY ? 'Kompon Khusus' : (self::find($key)['short'] ?? $key);
+        return $key === self::CUSTOM_KEY ? __('Kompon Khusus') : (self::find($key)['short'] ?? $key);
     }
 
     /** @return list<string> */
@@ -149,8 +149,14 @@ final class MaterialGuide
         return array_values(array_unique($keys));
     }
 
+    /** Suhu kerja dalam bahasa aktif ("s/d" = sampai dengan). */
+    public static function temperatureLabel(string $temperature): string
+    {
+        return str_replace('s/d', __('s/d'), $temperature);
+    }
+
     public static function levelLabel(int $level): string
     {
-        return self::LEVELS[$level] ?? '-';
+        return isset(self::LEVELS[$level]) ? __(self::LEVELS[$level]) : '-';
     }
 }

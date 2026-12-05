@@ -2,6 +2,7 @@
 
 use App\Exceptions\InvalidStatusTransitionException;
 use App\Http\Middleware\EnsureUserHasRole;
+use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -21,6 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Di hosting seperti Vercel, HTTPS diputus di proxy; percayai header X-Forwarded-*
         // agar URL yang dibuat Laravel memakai https (mencegah CSS/JS diblokir browser).
         $middleware->trustProxies(at: '*');
+
+        // Bahasa website publik (ID/EN/中文/RU).
+        $middleware->web(append: [SetLocale::class]);
 
         // Satu-satunya halaman login di aplikasi saat ini adalah login backoffice.
         $middleware->redirectGuestsTo(fn () => route('backoffice.login'));

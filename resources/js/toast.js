@@ -1,3 +1,5 @@
+import { t } from './i18n';
+
 /**
  * Toast konfirmasi dengan tombol aksi (mis. "Urungkan", "Lihat daftar").
  * Heuristik: visibility of system status + user control & freedom.
@@ -50,7 +52,7 @@ export function toast(message, { actions = [], tone = 'success', duration = 6000
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'shrink-0 rounded-md px-1.5 text-slate-500 hover:text-white';
-    close.setAttribute('aria-label', 'Tutup notifikasi');
+    close.setAttribute('aria-label', t('Tutup notifikasi'));
     close.textContent = '✕';
     close.addEventListener('click', dismiss);
     el.append(close);

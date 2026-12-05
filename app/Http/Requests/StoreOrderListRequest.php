@@ -35,16 +35,16 @@ class StoreOrderListRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'email.email' => 'Format email belum benar. Kosongkan saja bila tidak ingin mengisi.',
-            'items.required' => 'Daftar Permintaan masih kosong. Tambahkan minimal satu produk.',
-            'items.min' => 'Daftar Permintaan masih kosong. Tambahkan minimal satu produk.',
-            'items.max' => 'Maksimal 50 produk dalam satu permintaan.',
-            'items.*.product_id.exists' => 'Salah satu produk sudah tidak tersedia di katalog. Hapus produk tersebut lalu kirim ulang.',
-            'items.*.name.required_without' => 'Nama produk custom wajib diisi.',
-            'items.*.quantity.required' => 'Jumlah wajib diisi (minimal 1).',
-            'items.*.quantity.min' => 'Jumlah minimal 1.',
-            'items.*.quantity.integer' => 'Jumlah harus berupa angka bulat.',
-            'items.*.unit.in' => 'Satuan tidak dikenal.',
+            'email.email' => __('Format email belum benar. Kosongkan saja bila tidak ingin mengisi.'),
+            'items.required' => __('Daftar Permintaan masih kosong. Tambahkan minimal satu produk.'),
+            'items.min' => __('Daftar Permintaan masih kosong. Tambahkan minimal satu produk.'),
+            'items.max' => __('Maksimal 50 produk dalam satu permintaan.'),
+            'items.*.product_id.exists' => __('Salah satu produk sudah tidak tersedia di katalog. Hapus produk tersebut lalu kirim ulang.'),
+            'items.*.name.required_without' => __('Nama produk custom wajib diisi.'),
+            'items.*.quantity.required' => __('Jumlah wajib diisi (minimal 1).'),
+            'items.*.quantity.min' => __('Jumlah minimal 1.'),
+            'items.*.quantity.integer' => __('Jumlah harus berupa angka bulat.'),
+            'items.*.unit.in' => __('Satuan tidak dikenal.'),
         ];
     }
 }

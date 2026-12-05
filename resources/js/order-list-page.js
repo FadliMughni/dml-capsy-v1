@@ -6,6 +6,7 @@
  */
 import * as store from './order-store';
 import { toast } from './toast';
+import { t } from './i18n';
 
 const root = document.getElementById('orderListApp');
 
@@ -38,10 +39,10 @@ if (root) {
         const id = `item-${item.uid}`;
         const title = item.custom
             ? `<div class="sm:col-span-2">
-                   <label class="label" for="${id}-name">Nama produk custom <span class="text-red-400">*</span></label>
+                   <label class="label" for="${id}-name">${t('Nama produk custom')} <span class="text-red-400">*</span></label>
                    <input id="${id}-name" class="field" data-field="name" value="${esc(item.name)}" maxlength="200"
-                          placeholder="Contoh: Karet peredam mesin diameter 80 mm" required>
-                   <p class="mt-1 hidden text-xs text-red-400" data-error-for="name">Nama produk custom wajib diisi.</p>
+                          placeholder="${esc(t('Contoh: Karet peredam mesin diameter 80 mm'))}" required>
+                   <p class="mt-1 hidden text-xs text-red-400" data-error-for="name">${t('Nama produk custom wajib diisi.')}</p>
                </div>`
             : '';
 
@@ -50,11 +51,11 @@ if (root) {
             : `<img src="${esc(item.image)}" alt="" class="h-20 w-20 rounded-xl bg-slate-900 object-cover" loading="lazy">`;
 
         const heading = item.custom
-            ? `<p class="text-base font-bold text-white">Produk custom / tidak ada di katalog</p>`
+            ? `<p class="text-base font-bold text-white">${t('Produk custom / tidak ada di katalog')}</p>`
             : `<a href="${esc(item.url)}" class="text-base font-bold text-white hover:text-red-400">${esc(item.name)}</a>`;
 
-        const meta = [item.category, item.material].filter(Boolean).map((m) => `<span class="tag">${esc(m)}</span>`).join(' ');
-        const unitOptions = [...new Set([item.unit, ...units])].map((u) => `<option ${u === item.unit ? 'selected' : ''}>${esc(u)}</option>`).join('');
+        const meta = [item.custom ? t('Produk custom') : item.category, item.material].filter(Boolean).map((m) => `<span class="tag">${esc(m)}</span>`).join(' ');
+        const unitOptions = [...new Set([item.unit, ...units])].map((u) => `<option value="${esc(u)}" ${u === item.unit ? 'selected' : ''}>${esc(t(u))}</option>`).join('');
 
         return `
         <li class="grid gap-4 py-6 sm:grid-cols-[5rem_1fr]" data-uid="${esc(item.uid)}">
@@ -62,45 +63,45 @@ if (root) {
             <div class="min-w-0">
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
-                        <p class="text-xs font-semibold text-slate-500">Produk ${index + 1}</p>
+                        <p class="text-xs font-semibold text-slate-500">${t('Produk :number', { number: index + 1 })}</p>
                         ${heading}
                         <div class="mt-1 flex flex-wrap gap-1.5">${meta}</div>
                     </div>
-                    <button type="button" class="btn-danger-link shrink-0" data-remove>Hapus<span class="sr-only"> ${esc(item.name || 'produk custom')}</span></button>
+                    <button type="button" class="btn-danger-link shrink-0" data-remove>${t('Hapus')}<span class="sr-only"> ${esc(item.name || t('Produk custom'))}</span></button>
                 </div>
 
                 <div class="mt-4 grid gap-4 sm:grid-cols-2">
                     ${title}
                     <div>
-                        <label class="label" for="${id}-qty">Jumlah</label>
+                        <label class="label" for="${id}-qty">${t('Jumlah')}</label>
                         <div class="flex gap-2">
                             <div class="flex flex-1 items-stretch overflow-hidden rounded-lg border border-slate-700 bg-slate-950 focus-within:border-red-500">
-                                <button type="button" class="px-3 text-lg font-bold text-slate-300 hover:bg-slate-800" data-step="-1" aria-label="Kurangi jumlah">−</button>
+                                <button type="button" class="px-3 text-lg font-bold text-slate-300 hover:bg-slate-800" data-step="-1" aria-label="${t('Kurangi jumlah')}">−</button>
                                 <input id="${id}-qty" type="number" inputmode="numeric" min="1" step="1" value="${esc(item.quantity)}"
                                        class="w-full min-w-0 bg-transparent px-2 py-2.5 text-center text-sm font-bold text-white outline-none" data-field="quantity">
-                                <button type="button" class="px-3 text-lg font-bold text-slate-300 hover:bg-slate-800" data-step="1" aria-label="Tambah jumlah">+</button>
+                                <button type="button" class="px-3 text-lg font-bold text-slate-300 hover:bg-slate-800" data-step="1" aria-label="${t('Tambah jumlah')}">+</button>
                             </div>
-                            <label class="sr-only" for="${id}-unit">Satuan</label>
+                            <label class="sr-only" for="${id}-unit">${t('Satuan')}</label>
                             <select id="${id}-unit" class="field w-28" data-field="unit">${unitOptions}</select>
                         </div>
-                        <p class="mt-1 text-xs text-slate-500" data-qty-hint>${item.minOrder ? `Min. pemesanan katalog: ${esc(item.minOrder)}` : 'Minimal 1'}</p>
+                        <p class="mt-1 text-xs text-slate-500" data-qty-hint>${item.minOrder ? esc(t('Min. pemesanan katalog: :value', { value: item.minOrder })) : t('Minimal 1')}</p>
                     </div>
                     <div>
-                        <label class="label" for="${id}-size">Ukuran <span class="font-normal text-slate-500">(opsional)</span></label>
+                        <label class="label" for="${id}-size">${t('Ukuran')} <span class="font-normal text-slate-500">${t('(opsional)')}</span></label>
                         <input id="${id}-size" class="field" data-field="size" value="${esc(item.size)}" maxlength="150"
-                               list="${id}-sizes" placeholder="${item.sizes.length ? 'Pilih atau ketik ukuran' : 'Contoh: ID 50 mm, tebal 6 mm'}">
+                               list="${id}-sizes" placeholder="${esc(item.sizes.length ? t('Pilih atau ketik ukuran') : t('Contoh: ID 50 mm, tebal 6 mm'))}">
                         ${datalist(`${id}-sizes`, item.sizes)}
                     </div>
                     <div>
-                        <label class="label" for="${id}-variant">Warna / Varian <span class="font-normal text-slate-500">(opsional)</span></label>
+                        <label class="label" for="${id}-variant">${t('Warna / Varian')} <span class="font-normal text-slate-500">${t('(opsional)')}</span></label>
                         <input id="${id}-variant" class="field" data-field="variant" value="${esc(item.variant)}" maxlength="150"
-                               list="${id}-variants" placeholder="Contoh: hitam, Shore A 70">
+                               list="${id}-variants" placeholder="${esc(t('Contoh: hitam, Shore A 70'))}">
                         ${datalist(`${id}-variants`, item.variants)}
                     </div>
                     <div class="sm:col-span-2">
-                        <label class="label" for="${id}-notes">Catatan <span class="font-normal text-slate-500">(opsional)</span></label>
+                        <label class="label" for="${id}-notes">${t('Catatan')} <span class="font-normal text-slate-500">${t('(opsional)')}</span></label>
                         <textarea id="${id}-notes" class="field" rows="2" maxlength="1000" data-field="notes"
-                                  placeholder="Contoh: butuh sertifikat uji, kirim bertahap, sesuai sampel">${esc(item.notes)}</textarea>
+                                  placeholder="${esc(t('Contoh: butuh sertifikat uji, kirim bertahap, sesuai sampel'))}">${esc(item.notes)}</textarea>
                     </div>
                 </div>
             </div>
@@ -117,7 +118,7 @@ if (root) {
 
     function updateSummary() {
         const items = store.getItems();
-        summaryCount.forEach((el) => { el.textContent = `${items.length} produk`; });
+        summaryCount.forEach((el) => { el.textContent = t(':count produk', { count: items.length }); });
     }
 
     /* ---------- Edit field ---------- */
@@ -150,7 +151,7 @@ if (root) {
         const hint = input.closest('li').querySelector('[data-qty-hint]');
         if (!(value >= 1)) {
             input.value = '1';
-            hint.textContent = 'Jumlah minimal 1 — otomatis diubah ke 1.';
+            hint.textContent = t('Jumlah minimal 1 — otomatis diubah ke 1.');
             hint.classList.add('text-amber-400');
         } else {
             input.value = String(value);
@@ -172,8 +173,8 @@ if (root) {
         if (removeBtn) {
             const removed = store.removeItem(itemUidOf(removeBtn));
             if (!removed) return;
-            toast(`${removed.item.name || 'Produk custom'} dihapus dari daftar.`, {
-                actions: [{ label: 'Urungkan', onClick: () => store.restoreItem(removed.item, removed.index) }],
+            toast(t(':name dihapus dari daftar.', { name: removed.item.name || t('Produk custom') }), {
+                actions: [{ label: t('Urungkan'), onClick: () => store.restoreItem(removed.item, removed.index) }],
             });
         }
     });
@@ -187,10 +188,10 @@ if (root) {
     root.querySelector('[data-clear]')?.addEventListener('click', () => {
         const total = store.count();
         if (!total) return;
-        if (!window.confirm(`Kosongkan Daftar Permintaan? ${total} produk akan dihapus dari daftar.`)) return;
+        if (!window.confirm(t('Kosongkan Daftar Permintaan? :count produk akan dihapus dari daftar.', { count: total }))) return;
         const previous = store.clear();
-        toast('Daftar Permintaan dikosongkan.', {
-            actions: [{ label: 'Urungkan', onClick: () => store.replaceAll(previous) }],
+        toast(t('Daftar Permintaan dikosongkan.'), {
+            actions: [{ label: t('Urungkan'), onClick: () => store.replaceAll(previous) }],
             duration: 8000,
         });
     });
@@ -212,7 +213,7 @@ if (root) {
     function validateList() {
         const items = store.getItems();
         if (!items.length) {
-            showFormError('Daftar Permintaan masih kosong. Tambahkan produk dari katalog atau isi produk custom.');
+            showFormError(t('Daftar Permintaan masih kosong. Tambahkan produk dari katalog atau isi produk custom.'));
             return false;
         }
         let firstInvalid = null;
@@ -222,7 +223,7 @@ if (root) {
             if (invalid && !firstInvalid) firstInvalid = input;
         });
         if (firstInvalid) {
-            showFormError('Lengkapi nama produk custom yang masih kosong, atau hapus barisnya.');
+            showFormError(t('Lengkapi nama produk custom yang masih kosong, atau hapus barisnya.'));
             firstInvalid.focus();
             return false;
         }
@@ -265,7 +266,7 @@ if (root) {
         sendButtons.forEach((btn) => {
             btn.disabled = loading;
             const label = btn.querySelector('[data-label]');
-            if (label) label.textContent = loading ? 'Menyimpan permintaan…' : btn.dataset.labelIdle;
+            if (label) label.textContent = loading ? t('Menyimpan permintaan…') : btn.dataset.labelIdle;
         });
         dialog.querySelector('[data-spinner]')?.classList.toggle('hidden', !loading);
         dialogForm.setAttribute('aria-busy', String(loading));
@@ -286,9 +287,9 @@ if (root) {
         // Dibuka saat klik (sebelum request) agar tidak diblokir pop-up blocker.
         const win = window.open('', '_blank');
         if (win) {
-            win.document.title = 'Membuka WhatsApp…';
+            win.document.title = t('Membuka WhatsApp…');
             win.document.body.style.cssText = 'font-family:sans-serif;padding:2rem;background:#0b0f19;color:#e2e8f0';
-            win.document.body.textContent = 'Menyiapkan pesan WhatsApp Anda…';
+            win.document.body.textContent = t('Menyiapkan pesan WhatsApp Anda…');
         }
         return win;
     }
@@ -296,7 +297,7 @@ if (root) {
     async function send(skipContact) {
         const contact = contactData(skipContact);
         if (contact.email && !dialogForm.querySelector('[name="email"]').checkValidity()) {
-            setDialogError('<p>Format email belum benar. Perbaiki, atau kosongkan lalu pilih <strong>Lewati &amp; Kirim</strong>.</p>');
+            setDialogError(`<p>${esc(t('Format email belum benar. Perbaiki, atau kosongkan lalu pilih :skip.')).replace(':skip', `<strong>${esc(t('Lewati & Kirim'))}</strong>`)}</p>`);
             dialogForm.querySelector('[name="email"]').focus();
             return;
         }
@@ -347,15 +348,15 @@ if (root) {
 
         if (response && response.status === 422) {
             const messages = [...new Set(Object.values(body.errors || {}).flat())];
-            setDialogError(`<p class="font-bold">Permintaan belum bisa dikirim:</p><ul class="mt-1 list-disc pl-5">${messages.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>`);
+            setDialogError(`<p class="font-bold">${esc(t('Permintaan belum bisa dikirim:'))}</p><ul class="mt-1 list-disc pl-5">${messages.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>`);
             return;
         }
 
-        const reason = response ? `Server merespons dengan kode ${response.status}.` : 'Koneksi internet terputus atau server tidak dapat dihubungi.';
+        const reason = response ? t('Server merespons dengan kode :code.', { code: response.status }) : t('Koneksi internet terputus atau server tidak dapat dihubungi.');
         setDialogError(`
-            <p class="font-bold">Permintaan belum tersimpan di sistem kami.</p>
-            <p class="mt-1">${esc(reason)} Daftar Anda tetap aman di perangkat ini. Anda bisa mencoba lagi, atau langsung mengirim daftar ini via WhatsApp (tanpa nomor permintaan).</p>
-            <a href="${esc(fallbackMessage(contact))}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-wa mt-3">Kirim langsung via WhatsApp</a>`);
+            <p class="font-bold">${esc(t('Permintaan belum tersimpan di sistem kami.'))}</p>
+            <p class="mt-1">${esc(reason)} ${esc(t('Daftar Anda tetap aman di perangkat ini. Anda bisa mencoba lagi, atau langsung mengirim daftar ini via WhatsApp (tanpa nomor permintaan).'))}</p>
+            <a href="${esc(fallbackMessage(contact))}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-wa mt-3">${esc(t('Kirim langsung via WhatsApp'))}</a>`);
     }
 
     dialog.querySelector('[data-send="with-contact"]').addEventListener('click', () => send(false));

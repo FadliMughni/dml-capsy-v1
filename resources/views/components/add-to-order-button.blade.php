@@ -13,5 +13,5 @@
    @if($then) data-then="{{ $then }}" @endif
    @if($label) data-label-add="{{ $label }}" data-label-added="{{ $label }}" @endif
    {{ $attributes->class(['btn', 'btn-'.$variant, 'btn-sm' => $size === 'sm', 'btn-lg' => $size === 'lg']) }}>
-    <span data-label>{{ $label ?? '+ Tambah ke Daftar Pesanan' }}</span>
+    <span data-label>{{ $label ?? __('+ Tambah ke Daftar Pesanan') }}</span>
 </a>

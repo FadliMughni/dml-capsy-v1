@@ -1,8 +1,9 @@
 import * as store from './order-store';
 import { toast } from './toast';
+import { t } from './i18n';
 
-const LABEL_ADD = '+ Tambah ke Daftar Pesanan';
-const LABEL_ADDED = '✓ Ditambahkan';
+const labelAdd = () => t('+ Tambah ke Daftar Pesanan');
+const labelAdded = () => t('✓ Ditambahkan');
 
 function orderListUrl() {
     return document.body.dataset.orderListUrl || '/daftar-permintaan';
@@ -13,7 +14,7 @@ function refreshBadges() {
     const total = store.count();
     document.querySelectorAll('[data-order-count]').forEach((el) => {
         el.textContent = String(total);
-        el.closest('a')?.setAttribute('aria-label', `Daftar Permintaan, ${total} produk`);
+        el.closest('a')?.setAttribute('aria-label', t('Daftar Permintaan, :count produk', { count: total }));
     });
 }
 
@@ -34,7 +35,7 @@ function refreshAddButtons() {
         button.dataset.added = String(added);
         button.setAttribute('aria-pressed', String(added));
         const label = button.querySelector('[data-label]') || button;
-        label.textContent = added ? (button.dataset.labelAdded || LABEL_ADDED) : (button.dataset.labelAdd || LABEL_ADD);
+        label.textContent = added ? (button.dataset.labelAdded || labelAdded()) : (button.dataset.labelAdd || labelAdd());
     });
 }
 
@@ -63,8 +64,10 @@ function handleAdd(button) {
             return;
         }
         toast(
-            button.dataset.quantityInput ? `Jumlah ${product.name} diperbarui di Daftar Permintaan.` : `${product.name} sudah ada di Daftar Permintaan.`,
-            { actions: [{ label: 'Lihat daftar', href: orderListUrl() }] },
+            button.dataset.quantityInput
+                ? t('Jumlah :name diperbarui di Daftar Permintaan.', { name: product.name })
+                : t(':name sudah ada di Daftar Permintaan.', { name: product.name }),
+            { actions: [{ label: t('Lihat daftar'), href: orderListUrl() }] },
         );
         return;
     }
@@ -75,16 +78,16 @@ function handleAdd(button) {
         return;
     }
 
-    toast(`${product.name} ditambahkan ke Daftar Pesanan.`, {
+    toast(t(':name ditambahkan ke Daftar Pesanan.', { name: product.name }), {
         actions: [
             {
-                label: 'Urungkan',
+                label: t('Urungkan'),
                 onClick: () => {
                     store.removeItem(item.uid);
-                    toast('Penambahan dibatalkan.', { duration: 3000 });
+                    toast(t('Penambahan dibatalkan.'), { duration: 3000 });
                 },
             },
-            { label: 'Lihat daftar', href: orderListUrl() },
+            { label: t('Lihat daftar'), href: orderListUrl() },
         ],
     });
 }
@@ -105,9 +108,63 @@ function initMobileMenu() {
     btn.addEventListener('click', () => {
         const open = menu.classList.toggle('hidden') === false;
         btn.setAttribute('aria-expanded', String(open));
-        btn.setAttribute('aria-label', open ? 'Tutup menu navigasi' : 'Buka menu navigasi');
+        btn.setAttribute('aria-label', open ? t('Tutup menu navigasi') : t('Buka menu navigasi'));
         btn.querySelector('[data-icon-open]')?.classList.toggle('hidden', open);
         btn.querySelector('[data-icon-close]')?.classList.toggle('hidden', !open);
+    });
+}
+
+/* ---------- Mode terang / gelap (pilihan disimpan di browser) ---------- */
+const THEME_KEY = 'dml-theme';
+
+function isLight() {
+    return document.documentElement.classList.contains('theme-light');
+}
+
+function applyTheme(theme) {
+    const root = document.documentElement;
+    root.classList.toggle('theme-light', theme === 'light');
+    root.classList.toggle('dark', theme !== 'light');
+    refreshThemeButtons();
+}
+
+function refreshThemeButtons() {
+    document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+        const label = isLight() ? btn.dataset.labelToDark : btn.dataset.labelToLight;
+        btn.setAttribute('aria-label', label);
+        btn.setAttribute('title', label);
+        btn.setAttribute('aria-pressed', String(isLight()));
+    });
+}
+
+function initThemeToggle() {
+    refreshThemeButtons();
+    document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const next = isLight() ? 'dark' : 'light';
+            applyTheme(next);
+            try {
+                window.localStorage.setItem(THEME_KEY, next);
+            } catch {
+                /* penyimpanan diblokir: tema tetap berlaku sampai halaman ditutup */
+            }
+        });
+    });
+}
+
+/* ---------- Dropdown <details>: tutup saat klik di luar / tekan Esc ---------- */
+function initDropdowns() {
+    document.addEventListener('click', (event) => {
+        document.querySelectorAll('details[data-dropdown][open]').forEach((el) => {
+            if (!el.contains(event.target)) el.removeAttribute('open');
+        });
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        document.querySelectorAll('details[data-dropdown][open]').forEach((el) => {
+            el.removeAttribute('open');
+            el.querySelector('summary')?.focus();
+        });
     });
 }
 
@@ -132,5 +189,7 @@ document.addEventListener('DOMContentLoaded', () => {
     refreshBadges();
     refreshAddButtons();
     initMobileMenu();
+    initThemeToggle();
+    initDropdowns();
     initAutoSubmit();
 });

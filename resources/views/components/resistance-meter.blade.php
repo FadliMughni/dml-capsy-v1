@@ -9,6 +9,6 @@
                 <span class="h-1.5 w-3 rounded-full {{ $i <= $level ? ($level >= 3 ? 'bg-emerald-400' : ($level === 2 ? 'bg-amber-400' : 'bg-red-400')) : 'bg-slate-700' }}"></span>
             @endfor
         </span>
-        <span class="w-20 text-right font-semibold text-slate-200">{{ \App\Support\MaterialGuide::levelLabel($level) }}</span>
+        <span class="min-w-20 text-right font-semibold text-slate-200">{{ \App\Support\MaterialGuide::levelLabel($level) }}</span>
     </dd>
 </div>
