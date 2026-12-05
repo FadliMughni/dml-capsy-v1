@@ -18,6 +18,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => EnsureUserHasRole::class,
         ]);
 
+        // Di hosting seperti Vercel, HTTPS diputus di proxy; percayai header X-Forwarded-*
+        // agar URL yang dibuat Laravel memakai https (mencegah CSS/JS diblokir browser).
+        $middleware->trustProxies(at: '*');
+
         // Satu-satunya halaman login di aplikasi saat ini adalah login backoffice.
         $middleware->redirectGuestsTo(fn () => route('backoffice.login'));
 
