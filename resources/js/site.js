@@ -128,23 +128,22 @@ function applyTheme(theme) {
     refreshThemeButtons();
 }
 
+/** Tandai pilihan mode yang sedang aktif di menu Pengaturan. */
 function refreshThemeButtons() {
-    document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
-        const label = isLight() ? btn.dataset.labelToDark : btn.dataset.labelToLight;
-        btn.setAttribute('aria-label', label);
-        btn.setAttribute('title', label);
-        btn.setAttribute('aria-pressed', String(isLight()));
+    const current = isLight() ? 'light' : 'dark';
+    document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.themeChoice === current));
     });
 }
 
-function initThemeToggle() {
+function initThemeChoice() {
     refreshThemeButtons();
-    document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+    document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
         btn.addEventListener('click', () => {
-            const next = isLight() ? 'dark' : 'light';
-            applyTheme(next);
+            const theme = btn.dataset.themeChoice === 'light' ? 'light' : 'dark';
+            applyTheme(theme);
             try {
-                window.localStorage.setItem(THEME_KEY, next);
+                window.localStorage.setItem(THEME_KEY, theme);
             } catch {
                 /* penyimpanan diblokir: tema tetap berlaku sampai halaman ditutup */
             }
@@ -189,7 +188,7 @@ document.addEventListener('DOMContentLoaded', () => {
     refreshBadges();
     refreshAddButtons();
     initMobileMenu();
-    initThemeToggle();
+    initThemeChoice();
     initDropdowns();
     initAutoSubmit();
 });

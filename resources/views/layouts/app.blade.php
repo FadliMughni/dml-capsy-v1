@@ -76,11 +76,11 @@
 
             <div class="flex items-center gap-1 sm:gap-2">
                 <!-- Login Staf (Backoffice Marketing & Gudang) -->
-                <a href="{{ route('backoffice.login') }}" rel="nofollow" title="{{ __('Login Staf') }}" class="hidden lg:inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800/60 hover:text-white transition-colors">
+                <a href="{{ route('backoffice.login') }}" rel="nofollow" class="hidden lg:inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800/60 hover:text-white transition-colors">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"></path>
                     </svg>
-                    <span class="xl:sr-only 2xl:not-sr-only">{{ __('Login Staf') }}</span>
+                    {{ __('Login Staf') }}
                 </a>
 
                 <a href="{{ route('member.portal') }}"
@@ -88,36 +88,43 @@
                     {{ __('Member Portal') }}
                 </a>
 
-                {{-- Pilihan bahasa --}}
-                <details class="relative hidden md:block" data-dropdown>
-                    <summary class="flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800/60 hover:text-white"
-                             aria-label="{{ __('Pilih bahasa') }}: {{ Locales::SUPPORTED[$locale][1] }}">
-                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 100-18 9 9 0 000 18zm0 0c2.5-2.4 3.75-5.4 3.75-9S14.5 5.4 12 3m0 18c-2.5-2.4-3.75-5.4-3.75-9S9.5 5.4 12 3M3.6 9h16.8M3.6 15h16.8"/></svg>
-                        {{ Locales::SUPPORTED[$locale][0] }}
+                {{-- Pengaturan: mode tampilan + bahasa dalam satu tombol (di HP tampil sebagai panel selebar layar) --}}
+                <details class="relative" data-dropdown>
+                    <summary class="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-lg text-slate-300 hover:bg-slate-800/60 hover:text-white [&::-webkit-details-marker]:hidden"
+                             aria-label="{{ __('Pengaturan') }}" title="{{ __('Pengaturan') }}">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9.59 3.94c.09-.54.56-.94 1.11-.94h2.6c.55 0 1.02.4 1.11.94l.21 1.28c.06.37.31.68.65.87.08.04.15.09.23.13.33.2.73.26 1.09.12l1.22-.46a1.13 1.13 0 011.37.49l1.3 2.25c.27.48.16 1.08-.26 1.43l-1.01.83c-.29.24-.43.6-.42.97v.26c-.01.37.13.73.42.97l1.01.83c.42.35.53.95.26 1.43l-1.3 2.25a1.13 1.13 0 01-1.37.49l-1.22-.46c-.36-.14-.76-.08-1.09.12l-.23.13c-.34.19-.59.5-.65.87l-.21 1.28c-.09.54-.56.94-1.11.94h-2.6c-.55 0-1.02-.4-1.11-.94l-.21-1.28c-.06-.37-.31-.68-.65-.87l-.23-.13c-.33-.2-.73-.26-1.09-.12l-1.22.46a1.13 1.13 0 01-1.37-.49l-1.3-2.25a1.13 1.13 0 01.26-1.43l1.01-.83c.29-.24.43-.6.42-.97v-.26c.01-.37-.13-.73-.42-.97l-1.01-.83a1.13 1.13 0 01-.26-1.43l1.3-2.25c.27-.48.85-.69 1.37-.49l1.22.46c.36.14.76.08 1.09-.12.08-.04.15-.09.23-.13.34-.19.59-.5.65-.87l.21-1.28z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                     </summary>
-                    <ul class="absolute right-0 mt-2 w-44 overflow-hidden rounded-xl border border-slate-700 bg-slate-900 py-1 text-sm shadow-xl shadow-black/40">
-                        @foreach (Locales::SUPPORTED as $code => [$short, $name])
-                            <li>
-                                <a href="{{ route('locale.switch', $code) }}" lang="{{ Locales::htmlLang($code) }}" hreflang="{{ Locales::htmlLang($code) }}"
-                                   @if($code === $locale) aria-current="true" @endif
-                                   class="flex items-center justify-between gap-3 px-4 py-2 hover:bg-slate-800 {{ $code === $locale ? 'font-bold text-white' : 'text-slate-300' }}">
-                                    {{ $name }}
-                                    @if ($code === $locale)<span class="text-red-400" aria-hidden="true">✓</span>@endif
-                                </a>
-                            </li>
-                        @endforeach
-                    </ul>
-                </details>
+                    <div class="absolute right-0 z-50 mt-2 w-80 rounded-2xl border border-slate-700 bg-slate-900 p-4 text-sm shadow-xl shadow-black/40 max-sm:fixed max-sm:inset-x-3 max-sm:top-[4.5rem] max-sm:mt-0 max-sm:w-auto"
+                         role="group" aria-label="{{ __('Pengaturan') }}">
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">{{ __('Mode tampilan') }}</p>
+                        <div class="mt-2 grid grid-cols-2 gap-2">
+                            <button type="button" data-theme-choice="dark" aria-pressed="false"
+                                    class="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-700 px-3 py-2 font-semibold text-slate-300 hover:border-slate-500 hover:text-white aria-pressed:border-red-500 aria-pressed:bg-red-600 aria-pressed:text-onaccent">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 15A9.72 9.72 0 0118 15.75 9.75 9.75 0 018.25 6c0-1.33.27-2.6.75-3.75A9.75 9.75 0 1012 21.75 9.75 9.75 0 0021.75 15z"/></svg>
+                                {{ __('Gelap') }}
+                            </button>
+                            <button type="button" data-theme-choice="light" aria-pressed="false"
+                                    class="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-700 px-3 py-2 font-semibold text-slate-300 hover:border-slate-500 hover:text-white aria-pressed:border-red-500 aria-pressed:bg-red-600 aria-pressed:text-onaccent">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1.5m0 15V21m9-9h-1.5M4.5 12H3m15.36 6.36-1.06-1.06M6.7 6.7 5.64 5.64m12.72 0L17.3 6.7M6.7 17.3l-1.06 1.06M16.5 12a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z"/></svg>
+                                {{ __('Terang') }}
+                            </button>
+                        </div>
 
-                {{-- Mode terang / gelap --}}
-                <button type="button" data-theme-toggle
-                        class="rounded-lg p-2 text-slate-300 hover:bg-slate-800/60 hover:text-white"
-                        data-label-to-light="{{ __('Ganti ke mode terang') }}" data-label-to-dark="{{ __('Ganti ke mode gelap') }}"
-                        aria-label="{{ __('Ganti ke mode terang') }}" title="{{ __('Ganti ke mode terang') }}">
-                    {{-- Ikon matahari tampil di mode gelap, ikon bulan di mode terang --}}
-                    <svg class="h-5 w-5 light:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1.5m0 15V21m9-9h-1.5M4.5 12H3m15.36 6.36-1.06-1.06M6.7 6.7 5.64 5.64m12.72 0L17.3 6.7M6.7 17.3l-1.06 1.06M16.5 12a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z"/></svg>
-                    <svg class="hidden h-5 w-5 light:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 15A9.72 9.72 0 0118 15.75 9.75 9.75 0 018.25 6c0-1.33.27-2.6.75-3.75A9.75 9.75 0 1012 21.75 9.75 9.75 0 0021.75 15z"/></svg>
-                </button>
+                        <p class="mt-5 text-xs font-bold uppercase tracking-wider text-slate-500">{{ __('Bahasa') }}</p>
+                        <ul class="mt-2 grid grid-cols-2 gap-2">
+                            @foreach (Locales::SUPPORTED as $code => [$short, $name])
+                                <li>
+                                    <a href="{{ route('locale.switch', $code) }}" lang="{{ Locales::htmlLang($code) }}" hreflang="{{ Locales::htmlLang($code) }}"
+                                       @if($code === $locale) aria-current="true" @endif
+                                       class="flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 py-2 font-semibold {{ $code === $locale ? 'border-red-500 bg-red-600 text-onaccent' : 'border-slate-700 text-slate-300 hover:border-slate-500 hover:text-white' }}">
+                                        <span>{{ $name }}</span>
+                                        <span class="text-[11px] font-bold opacity-70">{{ $short }}</span>
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                </details>
 
                 {{-- Daftar Permintaan + badge jumlah item (visibility of system status) --}}
                 <a href="{{ route('order-list.index') }}"
@@ -151,17 +158,6 @@
                 </a>
             @endforeach
             <a href="{{ route('member.portal') }}" class="block rounded-lg px-3 py-2.5 text-base font-semibold text-slate-300 hover:bg-slate-800 lg:hidden">{{ __('Member Portal') }}</a>
-
-            <div class="mt-3 border-t border-slate-800 px-3 pt-4 md:hidden">
-                <p class="text-xs font-bold uppercase tracking-wider text-slate-500">{{ __('Bahasa') }}</p>
-                <div class="mt-2 flex flex-wrap gap-2">
-                    @foreach (Locales::SUPPORTED as $code => [$short, $name])
-                        <a href="{{ route('locale.switch', $code) }}" lang="{{ Locales::htmlLang($code) }}" title="{{ $name }}"
-                           @if($code === $locale) aria-current="true" @endif
-                           class="chip {{ $code === $locale ? 'chip-active' : '' }}">{{ $short }}</a>
-                    @endforeach
-                </div>
-            </div>
 
             <div class="pt-4 mt-4 border-t border-slate-800 lg:hidden">
                 <a href="{{ route('backoffice.login') }}" rel="nofollow" class="block w-full text-center py-2.5 px-4 text-sm font-semibold text-slate-200 bg-slate-800 hover:bg-slate-700 rounded-xl border border-slate-700">

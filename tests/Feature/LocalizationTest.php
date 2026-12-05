@@ -29,7 +29,9 @@ class LocalizationTest extends TestCase
             ->assertOk()
             ->assertSee('<html lang="id"', false)
             ->assertSee('Jelajahi Katalog Lengkap')
-            ->assertSee('Ganti ke mode terang');
+            ->assertSee('Pengaturan')
+            ->assertSee('data-theme-choice="light"', false)
+            ->assertSee('Mode tampilan');
     }
 
     public function test_switching_language_stores_choice_and_redirects_back(): void
