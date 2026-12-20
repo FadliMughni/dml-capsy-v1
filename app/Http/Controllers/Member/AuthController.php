@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Member;
 
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Backoffice\LoginRequest;
 use App\Http\Requests\Member\RegisterRequest;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -13,43 +12,21 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
-/** UC-07 — Registrasi dan Login Member. */
+/** UC-07 — Registrasi Member (login ada di Auth\LoginController). */
 class AuthController extends Controller
 {
-    /** Halaman Member Portal: form login (member yang sudah login langsung ke pesanannya). */
-    public function showLogin(Request $request): View|RedirectResponse
+    /** Alamat utama Member Portal: member → pesanannya, tamu → halaman Login, staf → Backoffice. */
+    public function portal(Request $request): RedirectResponse
     {
-        if ($request->user()?->isMember()) {
-            return redirect()->route('member.orders.index');
+        $user = $request->user();
+
+        if (! $user) {
+            return redirect()->route('login');
         }
 
-        return view('member.login');
-    }
-
-    public function login(LoginRequest $request): RedirectResponse
-    {
-        $request->authenticate();
-
-        if (! $request->user()->isMember()) {
-            $this->logout($request);
-
-            return redirect()->route('member.portal')
-                ->withErrors(['email' => 'Akun ini adalah akun staf, bukan akun member. Staf silakan masuk lewat halaman Login Staf.'])
-                ->onlyInput('email');
-        }
-
-        if (! $request->user()->is_active) {
-            $this->logout($request);
-
-            return redirect()->route('member.portal')
-                ->withErrors(['email' => 'Akun member ini sedang dinonaktifkan. Silakan hubungi Tim Marketing.'])
-                ->onlyInput('email');
-        }
-
-        $request->session()->regenerate();
-
-        return redirect()->intended(route('member.orders.index'))
-            ->with('success', 'Selamat datang kembali, '.$request->user()->name.'.');
+        return $user->isMember()
+            ? redirect()->route('member.orders.index')
+            : redirect()->route('backoffice.home')->with('error', 'Member Portal hanya untuk akun member. Anda sedang masuk sebagai staf.');
     }
 
     public function showRegister(Request $request): View|RedirectResponse
@@ -84,19 +61,5 @@ class AuthController extends Controller
 
         return redirect()->route('member.orders.index')
             ->with('success', 'Akun member berhasil dibuat. Selamat datang, '.$user->name.'!');
-    }
-
-    public function destroy(Request $request): RedirectResponse
-    {
-        $this->logout($request);
-
-        return redirect()->route('member.portal')->with('success', 'Anda telah keluar dari Member Portal.');
-    }
-
-    private function logout(Request $request): void
-    {
-        Auth::guard('web')->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
     }
 }

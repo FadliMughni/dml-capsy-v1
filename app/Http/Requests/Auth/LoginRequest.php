@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Requests\Backoffice;
+namespace App\Http\Requests\Auth;
 
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
@@ -29,9 +29,9 @@ class LoginRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'email.required' => 'Email wajib diisi.',
-            'email.email' => 'Format email tidak valid.',
-            'password.required' => 'Password wajib diisi.',
+            'email.required' => __('Email wajib diisi.'),
+            'email.email' => __('Format email tidak valid.'),
+            'password.required' => __('Password wajib diisi.'),
         ];
     }
 
@@ -48,7 +48,7 @@ class LoginRequest extends FormRequest
             RateLimiter::hit($this->throttleKey(), 60);
 
             throw ValidationException::withMessages([
-                'email' => 'Email atau password salah.',
+                'email' => __('Email atau password salah.'),
             ]);
         }
 
@@ -66,7 +66,7 @@ class LoginRequest extends FormRequest
         $seconds = RateLimiter::availableIn($this->throttleKey());
 
         throw ValidationException::withMessages([
-            'email' => "Terlalu banyak percobaan login. Coba lagi dalam {$seconds} detik.",
+            'email' => __('Terlalu banyak percobaan login. Coba lagi dalam :seconds detik.', ['seconds' => $seconds]),
         ]);
     }
 

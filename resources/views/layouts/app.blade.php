@@ -49,6 +49,14 @@
             ['route' => 'about', 'active' => 'about', 'label' => __('Profil Perusahaan')],
             ['route' => 'contact', 'active' => 'contact', 'label' => __('Kontak')],
         ];
+
+        // Satu tautan akun: tamu → Login, setelah masuk → area sesuai perannya.
+        [$accountRoute, $accountLabel] = match (true) {
+            auth()->guest() => ['login', __('Login')],
+            auth()->user()->canAccessBackoffice() => ['backoffice.home', __('Backoffice')],
+            default => ['member.orders.index', __('Member Portal')],
+        };
+        $accountActive = request()->routeIs('login', 'member.*');
     @endphp
 
     {{-- NAVIGASI UTAMA --}}
@@ -75,17 +83,13 @@
             </nav>
 
             <div class="flex items-center gap-1 sm:gap-2">
-                <!-- Login Staf (Backoffice Marketing & Gudang) -->
-                <a href="{{ route('backoffice.login') }}" rel="nofollow" class="hidden lg:inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800/60 hover:text-white transition-colors">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                {{-- Login (member & staf) / area akun --}}
+                <a href="{{ route($accountRoute) }}" rel="nofollow" @if($accountActive) aria-current="page" @endif
+                   class="hidden items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition-colors lg:inline-flex {{ $accountActive ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"></path>
                     </svg>
-                    {{ __('Login Staf') }}
-                </a>
-
-                <a href="{{ route('member.portal') }}"
-                   class="hidden whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition-colors lg:inline-flex {{ request()->routeIs('member.*') ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
-                    {{ __('Member Portal') }}
+                    {{ $accountLabel }}
                 </a>
 
                 {{-- Pengaturan: mode tampilan + bahasa dalam satu tombol (di HP tampil sebagai panel selebar layar) --}}
@@ -157,11 +161,10 @@
                     {{ $item['label'] }}
                 </a>
             @endforeach
-            <a href="{{ route('member.portal') }}" class="block rounded-lg px-3 py-2.5 text-base font-semibold text-slate-300 hover:bg-slate-800 lg:hidden">{{ __('Member Portal') }}</a>
 
             <div class="pt-4 mt-4 border-t border-slate-800 lg:hidden">
-                <a href="{{ route('backoffice.login') }}" rel="nofollow" class="block w-full text-center py-2.5 px-4 text-sm font-semibold text-slate-200 bg-slate-800 hover:bg-slate-700 rounded-xl border border-slate-700">
-                    {{ __('Login Staf') }}
+                <a href="{{ route($accountRoute) }}" rel="nofollow" @if($accountActive) aria-current="page" @endif class="block w-full text-center py-2.5 px-4 text-sm font-semibold text-slate-200 bg-slate-800 hover:bg-slate-700 rounded-xl border border-slate-700">
+                    {{ $accountLabel }}
                 </a>
             </div>
         </nav>
@@ -219,7 +222,7 @@
                 <p class="flex flex-wrap gap-x-5 gap-y-2">
                     <span>{{ $companyProfile->phone }}</span>
                     <a href="mailto:{{ $companyProfile->email }}" class="hover:text-slate-300">{{ $companyProfile->email }}</a>
-                    <a href="{{ route('backoffice.login') }}" class="hover:text-slate-300" rel="nofollow">{{ __('Login Staf') }}</a>
+                    <a href="{{ route($accountRoute) }}" class="hover:text-slate-300" rel="nofollow">{{ $accountLabel }}</a>
                 </p>
             </div>
         </div>

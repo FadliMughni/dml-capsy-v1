@@ -48,7 +48,7 @@ class MultiRoleTest extends TestCase
 
     public function test_multi_role_login_goes_to_role_chooser(): void
     {
-        $this->post(route('backoffice.login.store'), ['email' => 'supervisor@dml.test', 'password' => 'password'])
+        $this->post(route('login.store'), ['email' => 'supervisor@dml.test', 'password' => 'password'])
             ->assertRedirect(route('backoffice.roles.choose'));
 
         $this->get(route('backoffice.roles.choose'))
@@ -65,7 +65,7 @@ class MultiRoleTest extends TestCase
     {
         $gudang = User::factory()->gudang()->create(['email' => 'g@dml.test']);
 
-        $this->post(route('backoffice.login.store'), ['email' => 'g@dml.test', 'password' => 'password'])
+        $this->post(route('login.store'), ['email' => 'g@dml.test', 'password' => 'password'])
             ->assertRedirect(route('backoffice.gudang.dashboard'));
 
         $this->actingAs($gudang)->get(route('backoffice.roles.choose'))
@@ -155,7 +155,7 @@ class MultiRoleTest extends TestCase
     public function test_login_resets_previous_active_role(): void
     {
         $this->withSession([ActiveRole::SESSION_KEY => 'gudang'])
-            ->post(route('backoffice.login.store'), ['email' => 'supervisor@dml.test', 'password' => 'password'])
+            ->post(route('login.store'), ['email' => 'supervisor@dml.test', 'password' => 'password'])
             ->assertRedirect(route('backoffice.roles.choose'))
             ->assertSessionMissing(ActiveRole::SESSION_KEY);
     }

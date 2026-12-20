@@ -19,12 +19,12 @@ class EnsureUserHasRole
         $user = $request->user();
 
         if (! $user) {
-            return redirect()->guest(route($request->is('member', 'member/*') ? 'member.portal' : 'backoffice.login'));
+            return redirect()->guest(route('login'));
         }
 
         $allowed = array_map(fn (string $role) => UserRole::from($role), $roles);
 
-        // Staf yang membuka Member Portal diarahkan ke halaman portal (berisi penjelasan & tombol keluar).
+        // Staf yang membuka Member Portal dikembalikan ke Backoffice dengan penjelasan.
         if (! $user->hasRole(...$allowed) && $allowed === [UserRole::Member]) {
             return redirect()->route('member.portal');
         }
@@ -34,7 +34,7 @@ class EnsureUserHasRole
             auth()->logout();
             $request->session()->invalidate();
 
-            return redirect()->route('member.portal')->withErrors(['email' => 'Akun member ini sedang dinonaktifkan. Silakan hubungi Tim Marketing.']);
+            return redirect()->route('login')->withErrors(['email' => __('Akun member ini sedang dinonaktifkan. Silakan hubungi Tim Marketing.')]);
         }
 
         abort_unless($user->hasRole(...$allowed), 403, 'Anda tidak memiliki hak akses ke halaman ini.');

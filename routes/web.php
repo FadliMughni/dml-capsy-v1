@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Backoffice\Auth\LoginController;
+use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Backoffice\DashboardRedirectController;
 use App\Http\Controllers\Backoffice\Gudang;
 use App\Http\Controllers\Backoffice\Marketing;
@@ -47,18 +47,24 @@ Route::permanentRedirect('/penawaran', '/daftar-permintaan');
 Route::get('/tanya-ketersediaan/terkirim/{number}', fn (string $number) => redirect()->route('order-list.sent', $number, 301));
 Route::get('/inquiry/sukses/{number}', fn (string $number) => redirect()->route('order-list.sent', $number, 301));
 
+// UC-07 & PBI 14 - Satu halaman Login untuk member dan staf (tujuan ditentukan oleh peran akun)
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [LoginController::class, 'create'])->name('login');
+    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:10,1')->name('login.store');
+});
+Route::post('/logout', [LoginController::class, 'destroy'])->middleware('auth')->name('logout');
+Route::permanentRedirect('/backoffice/login', '/login');
+
 /*
 |--------------------------------------------------------------------------
 | Member Portal (UC-07 s/d UC-12)
 |--------------------------------------------------------------------------
 */
 Route::prefix('member')->name('member.')->group(function () {
-    // UC-07 - Registrasi dan Login Member
-    Route::get('/', [Member\AuthController::class, 'showLogin'])->name('portal');
-    Route::post('masuk', [Member\AuthController::class, 'login'])->middleware('throttle:10,1')->name('login');
+    // UC-07 - Registrasi Member
+    Route::get('/', [Member\AuthController::class, 'portal'])->name('portal');
     Route::get('daftar', [Member\AuthController::class, 'showRegister'])->name('register');
     Route::post('daftar', [Member\AuthController::class, 'register'])->middleware('throttle:5,1')->name('register.store');
-    Route::post('keluar', [Member\AuthController::class, 'destroy'])->middleware('auth')->name('logout');
 
     Route::middleware(['auth', 'role:member'])->group(function () {
         // UC-10 - Memantau Status Pesanan
@@ -86,15 +92,8 @@ Route::prefix('member')->name('member.')->group(function () {
 */
 Route::prefix('backoffice')->name('backoffice.')->group(function () {
 
-    // PBI 14 - Login & RBAC
-    Route::middleware('guest')->group(function () {
-        Route::get('login', [LoginController::class, 'create'])->name('login');
-        Route::post('login', [LoginController::class, 'store'])->name('login.store');
-    });
-
+    // PBI 14 - RBAC
     Route::middleware('auth')->group(function () {
-        Route::post('logout', [LoginController::class, 'destroy'])->name('logout');
-
         Route::middleware('role:marketing,gudang')->group(function () {
             Route::get('/', DashboardRedirectController::class)->name('home');
 

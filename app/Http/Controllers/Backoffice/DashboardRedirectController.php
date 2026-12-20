@@ -17,6 +17,9 @@ class DashboardRedirectController extends Controller
     {
         $user = $request->user();
 
+        // Halaman ini hanya meneruskan; pesan (mis. dari Member Portal) dibawa ke halaman tujuan.
+        $request->session()->reflash();
+
         if (! ActiveRole::isChosen($user)) {
             return redirect()->route('backoffice.roles.choose');
         }

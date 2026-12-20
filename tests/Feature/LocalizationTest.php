@@ -6,6 +6,7 @@ use App\Http\Controllers\ProductController;
 use App\Models\InquiryItem;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\User;
 use App\Support\JsTranslations;
 use App\Support\Locales;
 use App\Support\MaterialGuide;
@@ -85,7 +86,7 @@ class LocalizationTest extends TestCase
                 route('about'),
                 route('contact'),
                 route('order-list.index'),
-                route('member.portal'),
+                route('login'),
             ] as $url) {
                 $this->get($url)->assertOk()->assertSee('lang="'.Locales::htmlLang($locale).'"', false);
             }
@@ -112,7 +113,8 @@ class LocalizationTest extends TestCase
     public function test_backoffice_stays_in_indonesian(): void
     {
         $this->withSession([Locales::SESSION_KEY => 'en'])
-            ->get(route('backoffice.login'))
+            ->actingAs(User::factory()->marketing()->create())
+            ->get(route('backoffice.marketing.dashboard'))
             ->assertOk();
 
         $this->assertSame('id', app()->getLocale());
@@ -145,7 +147,8 @@ class LocalizationTest extends TestCase
             glob(resource_path('views/pages/*.blade.php')),
             glob(resource_path('views/pages/partials/*.blade.php')),
             glob(resource_path('views/components/*.blade.php')),
-            [resource_path('views/layouts/app.blade.php'), app_path('Support/MaterialGuide.php'), app_path('Http/Requests/StoreOrderListRequest.php')],
+            [resource_path('views/layouts/app.blade.php'), app_path('Support/MaterialGuide.php'), app_path('Http/Requests/StoreOrderListRequest.php'),
+                app_path('Http/Requests/Auth/LoginRequest.php'), app_path('Http/Controllers/Auth/LoginController.php')],
         );
 
         $keys = [];

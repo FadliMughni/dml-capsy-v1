@@ -20,7 +20,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <a href="{{ route('catalog.index') }}" class="btn btn-secondary btn-sm">+ Pesan Produk Lagi</a>
-                <form method="POST" action="{{ route('member.logout') }}">
+                <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button type="submit" class="btn btn-sm text-slate-300 hover:bg-slate-800 hover:text-white">Keluar</button>
                 </form>

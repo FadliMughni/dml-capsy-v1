@@ -31,17 +31,18 @@ class CompanyWebsiteTest extends TestCase
 
         $this->get(route('about'))->assertOk()->assertSee('PT Duta Mitra Luhur');
         $this->get(route('contact'))->assertOk()->assertSee('Hubungi Kami')->assertDontSee('<form', false);
-        $this->get(route('member.portal'))->assertOk()->assertSee('Member Portal');
+        $this->get(route('login'))->assertOk()->assertSee('Login');
     }
 
-    /** Navigasi utama sesuai revisi: Beranda, Katalog, Profil, Kontak, Daftar Permintaan, Member Portal. */
+    /** Navigasi utama sesuai revisi: Beranda, Katalog, Profil, Kontak, Daftar Permintaan, Login. */
     public function test_main_navigation_has_revised_items(): void
     {
         $response = $this->get('/');
         $response->assertSeeInOrder(['Beranda', 'Katalog Produk', 'Profil Perusahaan', 'Kontak']);
         $response->assertSee('Daftar Permintaan');
         $response->assertSee('data-order-count', false);
-        $response->assertSee('Member Portal');
+        $response->assertSee('Login');
+        $response->assertDontSee('Login Staf');
         $response->assertDontSee('Spesifikasi Teknis');
     }
 

@@ -14,25 +14,30 @@ class BackofficeAuthTest extends TestCase
 
     public function test_login_page_is_accessible_and_has_csrf_token(): void
     {
-        $this->get(route('backoffice.login'))
+        $this->get(route('login'))
             ->assertOk()
-            ->assertSee('Login Backoffice')
+            ->assertSee('Belum punya akun member?')
             ->assertSee('name="_token"', false);
     }
 
-    public function test_public_footer_links_to_staff_login(): void
+    public function test_public_site_has_one_login_link_for_everyone(): void
     {
         $this->get(route('home'))
             ->assertOk()
-            ->assertSee('Login Staf')
-            ->assertSee('href="'.route('backoffice.login').'"', false);
+            ->assertSee('href="'.route('login').'"', false)
+            ->assertDontSee('Login Staf')
+            ->assertDontSee(route('member.portal').'"', false);
+
+        // Tautan lama tetap berfungsi.
+        $this->get('/backoffice/login')->assertRedirect('/login');
+        $this->get(route('member.portal'))->assertRedirect(route('login'));
     }
 
     public function test_marketing_is_redirected_to_marketing_dashboard_after_login(): void
     {
         $user = User::factory()->marketing()->create();
 
-        $this->post(route('backoffice.login.store'), ['email' => $user->email, 'password' => 'password'])
+        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
             ->assertRedirect(route('backoffice.marketing.dashboard'));
 
         $this->assertAuthenticatedAs($user);
@@ -43,21 +48,53 @@ class BackofficeAuthTest extends TestCase
     {
         $user = User::factory()->gudang()->create();
 
-        $this->post(route('backoffice.login.store'), ['email' => $user->email, 'password' => 'password'])
+        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
             ->assertRedirect(route('backoffice.gudang.dashboard'));
 
         $this->assertAuthenticatedAs($user);
         $this->get(route('backoffice.gudang.dashboard'))->assertOk()->assertSee('Dashboard Gudang');
     }
 
-    public function test_member_cannot_login_to_backoffice(): void
+    public function test_member_logs_in_on_the_same_page_and_never_lands_in_backoffice(): void
     {
         $user = User::factory()->member()->create();
 
-        // Tanpa header "from": harus tetap kembali ke halaman login, bukan beranda.
-        $this->post(route('backoffice.login.store'), ['email' => $user->email, 'password' => 'password'])
-            ->assertRedirect(route('backoffice.login'))
-            ->assertSessionHasErrors(['email' => 'Akun ini tidak memiliki akses ke backoffice.']);
+        // Sempat membuka halaman backoffice → tetap diarahkan ke pesanannya, bukan 403.
+        $this->get(route('backoffice.marketing.dashboard'))->assertRedirect(route('login'));
+        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+            ->assertRedirect(route('member.orders.index'));
+
+        $this->assertAuthenticatedAs($user);
+        $this->get(route('login'))->assertRedirect(route('member.orders.index'));
+        $this->get(route('home'))->assertSee('href="'.route('member.orders.index').'"', false);
+    }
+
+    public function test_staff_is_returned_to_the_page_they_wanted_only_when_it_fits_their_role(): void
+    {
+        $user = User::factory()->marketing()->create();
+        $credentials = ['email' => $user->email, 'password' => 'password'];
+
+        $this->get(route('backoffice.marketing.inquiries.index'));
+        $this->post(route('login.store'), $credentials)->assertRedirect(route('backoffice.marketing.inquiries.index'));
+        $this->post(route('logout'));
+
+        $this->get(route('member.orders.index'))->assertRedirect(route('login'));
+        $this->post(route('login.store'), $credentials)->assertRedirect(route('backoffice.marketing.dashboard'));
+
+        // Staf yang membuka Member Portal dikembalikan ke Backoffice dengan penjelasan.
+        $this->followingRedirects()->get(route('member.orders.index'))
+            ->assertOk()
+            ->assertSee('Dashboard Marketing')
+            ->assertSee('Member Portal hanya untuk akun member.');
+    }
+
+    public function test_account_without_any_role_is_rejected(): void
+    {
+        $user = User::factory()->create();
+
+        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('email');
 
         $this->assertGuest();
     }
@@ -66,7 +103,7 @@ class BackofficeAuthTest extends TestCase
     {
         $user = User::factory()->marketing()->create();
 
-        $this->post(route('backoffice.login.store'), ['email' => $user->email, 'password' => 'salah'])
+        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'salah'])
             ->assertSessionHasErrors(['email' => 'Email atau password salah.']);
 
         $this->assertGuest();
@@ -77,10 +114,10 @@ class BackofficeAuthTest extends TestCase
         $user = User::factory()->marketing()->create();
 
         for ($i = 0; $i < 5; $i++) {
-            $this->post(route('backoffice.login.store'), ['email' => $user->email, 'password' => 'salah']);
+            $this->post(route('login.store'), ['email' => $user->email, 'password' => 'salah']);
         }
 
-        $response = $this->post(route('backoffice.login.store'), ['email' => $user->email, 'password' => 'password']);
+        $response = $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
         $response->assertSessionHasErrors('email');
         $this->assertStringContainsString('Terlalu banyak percobaan login', session('errors')->first('email'));
         $this->assertGuest();
@@ -98,16 +135,16 @@ class BackofficeAuthTest extends TestCase
     {
         $user = User::factory()->marketing()->create();
 
-        $this->actingAs($user)->post(route('backoffice.logout'))
-            ->assertRedirect(route('backoffice.login'));
+        $this->actingAs($user)->post(route('logout'))
+            ->assertRedirect(route('login'));
 
         $this->assertGuest();
     }
 
     public function test_guest_is_redirected_to_login_when_opening_backoffice(): void
     {
-        $this->get(route('backoffice.marketing.dashboard'))->assertRedirect(route('backoffice.login'));
-        $this->get(route('backoffice.gudang.dashboard'))->assertRedirect(route('backoffice.login'));
+        $this->get(route('backoffice.marketing.dashboard'))->assertRedirect(route('login'));
+        $this->get(route('backoffice.gudang.dashboard'))->assertRedirect(route('login'));
     }
 
     public function test_backoffice_home_redirects_by_role(): void

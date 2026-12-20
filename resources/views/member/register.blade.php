@@ -7,7 +7,7 @@
 <section class="section">
     <div class="container-page max-w-xl">
         <nav class="text-xs text-slate-400" aria-label="Breadcrumb">
-            <a href="{{ route('member.portal') }}" class="hover:text-white">{{ __('Member Portal') }}</a>
+            <a href="{{ route('login') }}" class="hover:text-white">{{ __('Login') }}</a>
             <span class="mx-1.5" aria-hidden="true">/</span>
             <span class="text-slate-200" aria-current="page">Daftar</span>
         </nav>
@@ -59,7 +59,7 @@
             </div>
 
             <button type="submit" class="btn btn-primary w-full">Buat Akun</button>
-            <p class="text-center text-sm text-slate-400">Sudah punya akun? <a href="{{ route('member.portal') }}" class="font-bold text-red-400 hover:underline">Masuk</a></p>
+            <p class="text-center text-sm text-slate-400">Sudah punya akun? <a href="{{ route('login') }}" class="font-bold text-red-400 hover:underline">{{ __('Login') }}</a></p>
         </form>
     </div>
 </section>

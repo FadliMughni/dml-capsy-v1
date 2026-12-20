@@ -46,7 +46,7 @@
         @endforeach
     </ul>
 
-    <form method="POST" action="{{ route('backoffice.logout') }}" class="text-center mt-6">
+    <form method="POST" action="{{ route('logout') }}" class="text-center mt-6">
         @csrf
         <button type="submit" class="text-sm text-slate-700 hover:text-red-700 underline">Bukan Anda? Keluar</button>
     </form>

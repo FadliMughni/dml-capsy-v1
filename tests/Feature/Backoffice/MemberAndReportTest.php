@@ -49,7 +49,7 @@ class MemberAndReportTest extends TestCase
     {
         $this->member->forceFill(['is_active' => false])->save();
 
-        $this->actingAs($this->member->fresh())->get(route('member.orders.index'))->assertRedirect(route('member.portal'));
+        $this->actingAs($this->member->fresh())->get(route('member.orders.index'))->assertRedirect(route('login'));
         $this->assertGuest();
     }
 

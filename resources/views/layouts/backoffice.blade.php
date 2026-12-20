@@ -162,7 +162,7 @@
                         <p class="text-xs text-slate-600">{{ $activeRole?->label() }}</p>
                     </div>
                 @endif
-                <form method="POST" action="{{ route('backoffice.logout') }}">
+                <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button type="submit" class="px-3 py-2 text-sm font-semibold rounded-lg border border-slate-300 text-slate-800 hover:bg-slate-100">Keluar</button>
                 </form>

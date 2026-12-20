@@ -66,23 +66,20 @@ class MemberPortalTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_member_login_rejects_staff_and_inactive_accounts(): void
+    public function test_member_login_and_inactive_account_is_rejected(): void
     {
-        $this->post(route('member.login'), ['email' => 'member@dml.test', 'password' => 'password'])
+        $this->post(route('login.store'), ['email' => 'member@dml.test', 'password' => 'password'])
             ->assertRedirect(route('member.orders.index'));
-        $this->post(route('member.logout'))->assertRedirect(route('member.portal'));
-
-        $this->post(route('member.login'), ['email' => 'marketing@dml.test', 'password' => 'password'])->assertSessionHasErrors('email');
-        $this->assertGuest();
+        $this->post(route('logout'))->assertRedirect(route('login'));
 
         $this->member->forceFill(['is_active' => false])->save();
-        $this->post(route('member.login'), ['email' => 'member@dml.test', 'password' => 'password'])->assertSessionHasErrors('email');
+        $this->post(route('login.store'), ['email' => 'member@dml.test', 'password' => 'password'])->assertSessionHasErrors('email');
         $this->assertGuest();
     }
 
-    public function test_guests_are_sent_to_member_login_and_members_cannot_open_backoffice(): void
+    public function test_guests_are_sent_to_login_and_members_cannot_open_backoffice(): void
     {
-        $this->get(route('member.orders.index'))->assertRedirect(route('member.portal'));
+        $this->get(route('member.orders.index'))->assertRedirect(route('login'));
         $this->actingAs($this->member)->get(route('backoffice.marketing.dashboard'))->assertForbidden();
     }
 
