@@ -282,9 +282,9 @@ class CatalogManagementTest extends TestCase
     {
         $product = Product::factory()->inactive()->create();
 
-        $this->postJson(route('inquiry.store'), [
-            'name' => 'Budi', 'phone' => '081234567890', 'product_id' => $product->id, 'quantity' => 10, 'unit' => 'Pcs',
-        ])->assertUnprocessable()->assertJsonValidationErrors('product_id');
+        $this->postJson(route('order-list.store'), [
+            'items' => [['product_id' => $product->id, 'quantity' => 10, 'unit' => 'Pcs']],
+        ])->assertUnprocessable()->assertJsonValidationErrors('items.0.product_id');
     }
 
     public function test_product_cannot_be_permanently_deleted(): void

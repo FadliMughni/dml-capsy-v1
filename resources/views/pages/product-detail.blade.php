@@ -75,32 +75,36 @@
                     <div><dt class="text-xs text-slate-400">{{ __('Standar uji') }}</dt><dd class="mt-0.5 font-bold text-white">{{ $product->standards ?? '—' }}</dd></div>
                 </dl>
 
-                {{-- Tanya Ketersediaan: ukuran & jumlah dibawa ke formulir (produk terisi otomatis, FR-06) --}}
-                <form method="GET" action="{{ route('inquiry.create') }}" class="mt-6">
-                    <input type="hidden" name="produk" value="{{ $product->slug }}">
-                    <div class="grid gap-4 sm:grid-cols-2">
+                {{-- Pilihan sebelum menambah (opsional; bisa diubah lagi di Daftar Permintaan) --}}
+                <div class="mt-6 grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="order-qty" class="label">{{ __('Jumlah') }} ({{ __($product->orderUnit()) }})</label>
+                        <input id="order-qty" type="number" inputmode="numeric" min="1" step="1" value="1" class="field">
+                    </div>
+                    @if ($sizes->isNotEmpty())
                         <div>
-                            <label for="order-qty" class="label">{{ __('Jumlah') }} ({{ __($product->orderUnit()) }})</label>
-                            <input id="order-qty" name="jumlah" type="number" inputmode="numeric" min="1" step="1" value="1" class="field">
+                            <label for="order-size" class="label">{{ __('Ukuran') }} <span class="font-normal text-slate-500">{{ __('(opsional)') }}</span></label>
+                            <select id="order-size" class="field">
+                                <option value="">{{ __('Pilih nanti / ukuran lain') }}</option>
+                                @foreach ($sizes as $size)
+                                    <option value="{{ $size->value }}">{{ $size->value }}</option>
+                                @endforeach
+                            </select>
                         </div>
-                        @if ($sizes->isNotEmpty())
-                            <div>
-                                <label for="order-size" class="label">{{ __('Ukuran') }} <span class="font-normal text-slate-500">{{ __('(opsional)') }}</span></label>
-                                <select id="order-size" name="ukuran" class="field">
-                                    <option value="">{{ __('Pilih nanti / ukuran lain') }}</option>
-                                    @foreach ($sizes as $size)
-                                        <option value="{{ $size->value }}">{{ $size->value }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        @endif
-                    </div>
-                    <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-                        <button type="submit" class="btn btn-primary btn-lg sm:flex-1">{{ __('Tanya Ketersediaan') }}</button>
-                        <a href="{{ route('contact') }}" class="btn-link justify-center">{{ __('Hubungi Kami') }} →</a>
-                    </div>
-                </form>
-                <p class="mt-3 text-xs text-slate-500">{{ __('Warna/varian dan catatan kebutuhan bisa dilengkapi di formulir berikutnya. Tanpa login.') }}</p>
+                    @endif
+                </div>
+
+                <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <x-add-to-order-button :product="$product" size="lg" quantity-input="#order-qty" :size-input="$sizes->isNotEmpty() ? '#order-size' : null" class="sm:flex-1" />
+                    <a href="{{ route('order-list.index') }}" data-add-to-order data-then="go"
+                       data-product='@json($product->orderListPayload())' data-quantity-input="#order-qty"
+                       @if($sizes->isNotEmpty()) data-size-input="#order-size" @endif
+                       data-label-add="{{ __('Ajukan Pemesanan Sekarang') }} →" data-label-added="{{ __('Ajukan Pemesanan Sekarang') }} →"
+                       class="btn-link justify-center">
+                        <span data-label>{{ __('Ajukan Pemesanan Sekarang') }} →</span>
+                    </a>
+                </div>
+                <p class="mt-3 text-xs text-slate-500">{{ __('Jumlah, ukuran, warna, dan catatan masih bisa diubah di Daftar Permintaan sebelum dikirim.') }}</p>
             </div>
         </div>
     </div>
@@ -133,7 +137,7 @@
 
             @if ($materialKeys)
                 <h3 class="mt-10 font-bold text-white">{{ __('Karakter material') }}</h3>
-                <p class="mt-1 text-xs text-slate-500">{!! __('Ringkasan dari :link.', ['link' => '<a href="'.e(route('specs')).'" class="text-red-400 hover:underline">'.e(__('Spesifikasi Teknis')).'</a>']) !!}</p>
+                <p class="mt-1 text-xs text-slate-500">{!! __('Ringkasan dari :link.', ['link' => '<a href="'.e(route('catalog.index')).'#panduan-material" class="text-red-400 hover:underline">'.e(__('Panduan Memilih Material')).'</a>']) !!}</p>
                 <div class="mt-4 grid gap-6 sm:grid-cols-2">
                     @foreach ($materialKeys as $key)
                         @php($m = \App\Support\MaterialGuide::find($key))
@@ -163,7 +167,7 @@
                 </ul>
             @endif
             <p class="mt-4 text-sm text-slate-400">
-                {{ __('Butuh ukuran di luar daftar? Klik Tanya Ketersediaan, lalu tulis ukuran atau keterangan gambar teknik di kolom catatan.') }}
+                {{ __('Butuh ukuran di luar daftar? Tambahkan produk ini, lalu tulis ukuran atau lampirkan keterangan gambar teknik di kolom catatan Daftar Permintaan.') }}
             </p>
         </div>
     </div>

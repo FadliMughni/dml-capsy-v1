@@ -136,10 +136,9 @@
 <section class="section section-alt">
     <div class="container-page text-center">
         <h2 class="section-title">{{ __('Siap melihat produk kami?') }}</h2>
-        <p class="section-lead mx-auto">{{ __('Jelajahi katalog produk atau langsung ajukan permintaan ketersediaan dan penawaran.') }}</p>
-        <div class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+        <p class="section-lead mx-auto">{{ __('Jelajahi katalog lengkap beserta panduan memilih material.') }}</p>
+        <div class="mt-8 flex justify-center">
             <a href="{{ route('catalog.index') }}" class="btn btn-primary btn-lg">{{ __('Jelajahi Katalog') }}</a>
-            <a href="{{ route('inquiry.create') }}" class="btn btn-secondary btn-lg">{{ __('Ajukan Penawaran') }}</a>
         </div>
     </div>
 </section>

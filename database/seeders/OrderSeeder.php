@@ -67,17 +67,17 @@ class OrderSeeder extends Seeder
         }
 
         // Inquiry member yang sudah diverifikasi Gudang → Marketing bisa langsung "Konversi menjadi Pesanan".
-        $this->makeInquiry(CarbonImmutable::now()->subHours(20), [[3, 40], [7, 120]], InquiryStatus::Ditindaklanjuti, 'INQ-DEMO-M01');
+        $this->makeInquiry(CarbonImmutable::now()->subHours(20), [[3, 40], [7, 120]], InquiryStatus::Ditindaklanjuti, 'LOI-DEMO-M01');
         // Bahan tidak tersedia → konversi hanya sebagai indent (FR-19).
-        $this->makeInquiry(CarbonImmutable::now()->subHours(10), [[4, 900]], InquiryStatus::TidakTersedia, 'INQ-DEMO-M02', VerificationResult::TidakTersedia);
+        $this->makeInquiry(CarbonImmutable::now()->subHours(10), [[4, 900]], InquiryStatus::TidakTersedia, 'LOI-DEMO-M02', VerificationResult::TidakTersedia);
         // Inquiry baru → tampil "Inquiry Baru" di Member Portal.
-        $this->makeInquiry(CarbonImmutable::now()->subHours(3), [[6, 2500]], InquiryStatus::Baru, 'INQ-DEMO-M03');
+        $this->makeInquiry(CarbonImmutable::now()->subHours(3), [[6, 2500]], InquiryStatus::Baru, 'LOI-DEMO-M03');
     }
 
     private function makeOrder(int $seq, CarbonImmutable $at, OrderStatus $final, ?PaymentStatus $payment, array $lines, int $shipping, bool $indent, string $address): void
     {
         $inquiry = $this->makeInquiry($at->subDays(2), array_map(fn ($l) => [$l[0], $l[1]], $lines), InquiryStatus::Ditindaklanjuti,
-            sprintf('INQ-DEMO-%02d', $seq), $indent ? VerificationResult::TidakTersedia : VerificationResult::Tersedia);
+            sprintf('LOI-DEMO-%02d', $seq), $indent ? VerificationResult::TidakTersedia : VerificationResult::Tersedia);
 
         $items = collect($lines)->values()->map(function (array $line, int $i) {
             $product = $this->product($line[0]);
@@ -254,7 +254,7 @@ class OrderSeeder extends Seeder
         $inquiry->setRelation('items', $items);
         $inquiry->forceFill(['created_at' => $at, 'updated_at' => $at, 'whatsapp_url' => $inquiry->buildWhatsAppMessage()])->save();
 
-        InquiryStatusHistory::record($inquiry, null, InquiryStatus::Baru, $this->member, 'Inquiry dikirim melalui formulir Tanya Ketersediaan.', $at);
+        InquiryStatusHistory::record($inquiry, null, InquiryStatus::Baru, $this->member, 'Letter of Interest dikirim dari Daftar Permintaan.', $at);
         if ($status === InquiryStatus::Baru) {
             return $inquiry;
         }

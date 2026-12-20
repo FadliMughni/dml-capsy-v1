@@ -97,7 +97,7 @@ class MemberPortalTest extends TestCase
 
         $index = $this->actingAs($this->member)->get(route('member.orders.index'))->assertOk()
             ->assertSee('menunggu tindakan Anda')
-            ->assertSee('INQ-DEMO-M03');
+            ->assertSee('LOI-DEMO-M03');
         $active->each(fn ($n) => $index->assertSee($n));
         $closed->each(fn ($n) => $index->assertDontSee($n));
 
@@ -130,12 +130,14 @@ class MemberPortalTest extends TestCase
         Notification::fake();
         $product = Product::active()->firstOrFail();
 
-        // FR-06..08: member yang login mengirim Tanya Ketersediaan → tersimpan & tertaut.
-        $this->actingAs($this->member)->post(route('inquiry.store'), [
-            'name' => $this->member->name, 'phone' => '081234567890', 'product_id' => $product->id, 'quantity' => 100, 'unit' => 'Pcs',
-        ])->assertRedirect();
+        // LOI dari Daftar Permintaan oleh member yang login → tersimpan & tertaut, kontak terisi dari profil.
+        $this->actingAs($this->member)->postJson(route('order-list.store'), [
+            'items' => [['product_id' => $product->id, 'quantity' => 100, 'unit' => 'Pcs']],
+        ])->assertCreated();
         $inquiry = Inquiry::latest('id')->firstOrFail();
         $this->assertSame($this->member->id, $inquiry->user_id);
+        $this->assertSame($this->member->name, $inquiry->name);
+        $this->assertMatchesRegularExpression('/^LOI-\d{8}-\d{4}$/', $inquiry->inquiry_number);
         $this->assertSame(InquiryStatus::Baru, $inquiry->status);
 
         // Konversi hanya setelah verifikasi Gudang.
@@ -249,7 +251,7 @@ class MemberPortalTest extends TestCase
 
     public function test_conversion_requires_indent_when_material_not_available(): void
     {
-        $inquiry = Inquiry::where('inquiry_number', 'INQ-DEMO-M02')->firstOrFail();
+        $inquiry = Inquiry::where('inquiry_number', 'LOI-DEMO-M02')->firstOrFail();
         $this->assertTrue($inquiry->requiresIndent());
         $payload = [
             'member_id' => $this->member->id,

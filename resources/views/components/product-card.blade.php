@@ -38,7 +38,7 @@
         @endif
 
         <div class="mt-auto flex flex-wrap items-center gap-3 pt-5">
-            <x-inquiry-button :product="$product" class="flex-1" />
+            <x-add-to-order-button :product="$product" class="flex-1" />
             <a href="{{ route('catalog.show', $product->slug) }}" class="btn-link text-xs">{{ __('Detail') }}<span class="sr-only"> {{ $product->name }}</span></a>
         </div>
     </div>

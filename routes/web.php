@@ -9,7 +9,7 @@ use App\Http\Controllers\Backoffice\RoleController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\Member;
-use App\Http\Controllers\InquiryController;
+use App\Http\Controllers\OrderListController;
 use App\Http\Controllers\ProductController;
 use App\Support\Locales;
 use Illuminate\Support\Facades\Route;
@@ -28,21 +28,24 @@ Route::get('/kontak', [CompanyController::class, 'contact'])->name('contact');
 // Pilihan bahasa website publik
 Route::get('/bahasa/{locale}', LocaleController::class)->whereIn('locale', array_keys(Locales::SUPPORTED))->name('locale.switch');
 
-// PBI 02 & PBI 03 - Katalog Produk, Detail, Pencarian & Filter
+// PBI 02 & PBI 03 - Katalog Produk + Spesifikasi & Panduan Material (satu halaman), Filter, Pencarian, Detail
 Route::get('/katalog', [ProductController::class, 'index'])->name('catalog.index');
 Route::get('/katalog/{slug}', [ProductController::class, 'show'])->name('catalog.show');
-Route::get('/spesifikasi-teknis', [ProductController::class, 'specs'])->name('specs');
 
-// PBI 06, 07, 08 - Form Tanya Ketersediaan, Validasi & Penyimpanan Inquiry, Pengalihan WhatsApp (wa.me)
-Route::get('/tanya-ketersediaan', [InquiryController::class, 'create'])->name('inquiry.create');
-Route::post('/tanya-ketersediaan', [InquiryController::class, 'store'])->middleware('throttle:10,1')->name('inquiry.store');
-Route::get('/tanya-ketersediaan/terkirim/{number}', [InquiryController::class, 'sent'])->name('inquiry.sent');
+// PBI 06-08 (revisi dosen): Daftar Permintaan multi-produk → simpan Letter of Interest (LOI) → WhatsApp
+Route::get('/daftar-permintaan', [OrderListController::class, 'index'])->name('order-list.index');
+Route::post('/daftar-permintaan', [OrderListController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('order-list.store');
+Route::get('/daftar-permintaan/terkirim/{number}', [OrderListController::class, 'sent'])->name('order-list.sent');
 
-// Tautan lama tetap berfungsi
+// Halaman lama yang digabung/dihapus → arahkan ke penggantinya (tautan & bookmark lama tetap jalan)
 Route::permanentRedirect('/tentang-pabrik', '/profil-perusahaan');
-Route::permanentRedirect('/penawaran', '/tanya-ketersediaan');
-Route::permanentRedirect('/daftar-permintaan', '/tanya-ketersediaan');
-Route::get('/inquiry/sukses/{number}', fn (string $number) => redirect()->route('inquiry.sent', $number, 301));
+Route::permanentRedirect('/spesifikasi-teknis', '/katalog#panduan-material');
+Route::permanentRedirect('/tanya-ketersediaan', '/daftar-permintaan');
+Route::permanentRedirect('/penawaran', '/daftar-permintaan');
+Route::get('/tanya-ketersediaan/terkirim/{number}', fn (string $number) => redirect()->route('order-list.sent', $number, 301));
+Route::get('/inquiry/sukses/{number}', fn (string $number) => redirect()->route('order-list.sent', $number, 301));
 
 /*
 |--------------------------------------------------------------------------

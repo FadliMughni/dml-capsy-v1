@@ -44,7 +44,7 @@ class Inquiry extends Model
         ];
     }
 
-    /** Member yang mengirim inquiry saat login (kosong bila dikirim sebagai Guest). */
+    /** Member yang mengirim LOI saat login (kosong bila dikirim tanpa akun). */
     public function member(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
@@ -82,7 +82,7 @@ class Inquiry extends Model
         return $this->belongsTo(Product::class, 'product_id');
     }
 
-    /** Rincian produk inquiry (satu baris per produk). Inquiry lama (Sprint 1) tidak punya item. */
+    /** Produk-produk dalam Letter of Interest (multi-produk). Inquiry lama (Sprint 1) tidak punya item. */
     public function items(): HasMany
     {
         return $this->hasMany(InquiryItem::class)->orderBy('sort_order')->orderBy('id');
@@ -129,10 +129,10 @@ class Inquiry extends Model
         });
     }
 
-    /** FR-08 — nomor inquiry: INQ-YYYYMMDD-XXXX (urut per hari). */
-    public static function generateInquiryNumber(): string
+    /** Nomor Letter of Interest (inquiry): LOI-YYYYMMDD-XXXX (urut per hari). */
+    public static function generateLoiNumber(): string
     {
-        $prefix = 'INQ-'.now()->format('Ymd').'-';
+        $prefix = 'LOI-'.now()->format('Ymd').'-';
 
         $last = self::where('inquiry_number', 'like', $prefix.'%')
             ->where('inquiry_number', 'not like', '%DEMO%')
@@ -198,7 +198,7 @@ class Inquiry extends Model
 
         $text = "Halo Tim Sales PT Duta Mitra Luhur (Duta Rubber),\n\n";
         $text .= "Saya ingin menanyakan ketersediaan dan penawaran resmi untuk produk berikut:\n\n";
-        $text .= "📌 *No. Inquiry:* {$this->inquiry_number}\n";
+        $text .= "📌 *No. Permintaan:* {$this->inquiry_number}\n";
         $text .= "👤 *Nama Pemohon:* {$this->name}\n";
         if ($this->company) {
             $text .= "🏢 *Perusahaan:* {$this->company}\n";
@@ -227,9 +227,9 @@ class Inquiry extends Model
         $lines = [
             'Halo Tim Marketing PT Duta Mitra Luhur (Duta Rubber),',
             '',
-            'Saya ingin menanyakan ketersediaan produk berikut:',
+            'Saya ingin mengajukan pemesanan untuk produk berikut:',
             '',
-            "*No. Inquiry:* {$this->inquiry_number}",
+            "*No. Permintaan (LOI):* {$this->inquiry_number}",
         ];
         if ($this->name) {
             $lines[] = "*Nama:* {$this->name}";
@@ -245,7 +245,7 @@ class Inquiry extends Model
         }
 
         $lines[] = '';
-        $lines[] = '*Kebutuhan Produk:*';
+        $lines[] = '*Daftar Produk:*';
         foreach ($this->items as $i => $item) {
             $lines[] = ($i + 1).'. '.$item->product_name.($item->is_custom ? ' (produk custom)' : '');
             $lines[] = '   - Jumlah: '.$item->quantityLabel();
@@ -278,7 +278,7 @@ class Inquiry extends Model
 
         $text = 'Halo Bapak/Ibu'.($this->name ? " {$this->name}" : '').",\n\n";
         $text .= 'Kami dari Tim Marketing PT Duta Mitra Luhur (Duta Rubber)'.($senderName ? " ({$senderName})" : '')." menindaklanjuti permintaan Anda:\n\n";
-        $text .= "📌 *No. Inquiry:* {$this->inquiry_number}\n";
+        $text .= "📌 *No. Permintaan:* {$this->inquiry_number}\n";
 
         if ($this->hasItems()) {
             foreach ($this->items as $i => $item) {

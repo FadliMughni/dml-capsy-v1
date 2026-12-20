@@ -24,7 +24,7 @@
             <div class="rounded-2xl border border-dashed border-slate-700 px-6 py-12 text-center">
                 <p class="text-lg font-bold text-white">Belum ada pesanan aktif</p>
                 <p class="mx-auto mt-2 max-w-lg text-sm text-slate-400">
-                    Pesanan muncul di sini setelah Tim Marketing mengonversi inquiry Anda menjadi pesanan.
+                    Pesanan muncul di sini setelah Tim Marketing mengonversi permintaan (LOI) Anda menjadi pesanan.
                     @if ($historyCount)
                         Pesanan yang sudah selesai ada di <a href="{{ route('member.orders.history') }}" class="font-bold text-red-400 hover:underline">Riwayat Pesanan</a>.
                     @endif
@@ -80,11 +80,11 @@
 
         {{-- Permintaan (LOI) yang belum menjadi pesanan --}}
         <div class="mt-12">
-            <h2 class="text-lg font-bold text-white">Inquiry yang sedang diproses</h2>
-            <p class="mt-1 text-sm text-slate-400">Inquiry Tanya Ketersediaan yang Anda kirim saat login. Tim Marketing mengecek ketersediaan bahan ke Gudang, lalu mengonversinya menjadi pesanan setelah Anda setuju.</p>
+            <h2 class="text-lg font-bold text-white">Permintaan (LOI) yang sedang diproses</h2>
+            <p class="mt-1 text-sm text-slate-400">Letter of Interest yang Anda kirim dari Daftar Permintaan saat login. Tim Marketing mengecek ketersediaan bahan ke Gudang, lalu mengonversinya menjadi pesanan setelah Anda setuju.</p>
 
             @if ($pendingInquiries->isEmpty())
-                <p class="mt-4 text-sm text-slate-500">Tidak ada permintaan yang menunggu. <a href="{{ route('inquiry.create') }}" class="font-bold text-red-400 hover:underline">Tanya ketersediaan produk</a></p>
+                <p class="mt-4 text-sm text-slate-500">Tidak ada permintaan yang menunggu. <a href="{{ route('catalog.index') }}" class="font-bold text-red-400 hover:underline">Pilih produk di katalog</a></p>
             @else
                 <ul class="mt-4 divide-y divide-slate-800 rounded-2xl border border-slate-800">
                     @foreach ($pendingInquiries as $inquiry)

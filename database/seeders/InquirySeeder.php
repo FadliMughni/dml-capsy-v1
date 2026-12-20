@@ -56,7 +56,7 @@ class InquirySeeder extends Seeder
             ]);
             $inquiry->forceFill(['created_at' => $createdAt, 'updated_at' => $createdAt])->save();
             $inquiry->update(['whatsapp_url' => $inquiry->buildWhatsAppMessage()]);
-            InquiryStatusHistory::record($inquiry, null, InquiryStatus::Baru, null, 'Inquiry dikirim melalui formulir Tanya Ketersediaan.', $createdAt);
+            InquiryStatusHistory::record($inquiry, null, InquiryStatus::Baru, null, 'Inquiry dikirim customer melalui website.', $createdAt);
 
             if ($s['status'] === InquiryStatus::Baru) {
                 continue;
