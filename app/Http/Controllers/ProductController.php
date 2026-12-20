@@ -18,7 +18,7 @@ class ProductController extends Controller
     ];
 
     /**
-     * Katalog + Panduan Memilih Material (PBI 05, PBI 06).
+     * Katalog produk, pencarian & filter (PBI 02, PBI 03).
      * Filter kategori, material (bisa lebih dari satu), kata kunci, dan urutan bisa dikombinasikan.
      * Hanya produk aktif yang tampil (PBI 24).
      */
@@ -61,19 +61,11 @@ class ProductController extends Controller
         $products = $query->paginate(12)->withQueryString();
         $categories = ProductCategory::withCount(['products' => fn ($q) => $q->active()])->orderBy('name')->get();
 
-        // Jumlah produk aktif per material, untuk chip filter.
-        $materialCounts = array_fill_keys(MaterialGuide::filterKeys(), 0);
-        foreach (Product::active()->pluck('material') as $material) {
-            $keys = MaterialGuide::matchKeys($material) ?: [MaterialGuide::CUSTOM_KEY];
-            foreach ($keys as $key) {
-                $materialCounts[$key]++;
-            }
-        }
+        $materialCounts = $this->materialCounts();
 
         return view('pages.catalog', [
             'products' => $products,
             'categories' => $categories,
-            'materials' => MaterialGuide::all(),
             'materialCounts' => $materialCounts,
             'selectedMaterials' => $selectedMaterials,
             'keyword' => $keyword,
@@ -84,7 +76,29 @@ class ProductController extends Controller
         ]);
     }
 
-    /** Detail produk: spesifikasi lengkap + tombol pemesanan (PBI 05, PBI 07). Produk nonaktif → 404. */
+    /** Halaman Spesifikasi Teknis: tabel perbandingan polimer + tombol konsultasi formula kompon (RFQ). */
+    public function specs()
+    {
+        return view('pages.technical-specs', [
+            'materials' => MaterialGuide::all(),
+            'materialCounts' => $this->materialCounts(),
+        ]);
+    }
+
+    /** Jumlah produk aktif per material (chip filter & tabel spesifikasi). */
+    private function materialCounts(): array
+    {
+        $counts = array_fill_keys(MaterialGuide::filterKeys(), 0);
+        foreach (Product::active()->pluck('material') as $material) {
+            foreach (MaterialGuide::matchKeys($material) ?: [MaterialGuide::CUSTOM_KEY] as $key) {
+                $counts[$key]++;
+            }
+        }
+
+        return $counts;
+    }
+
+    /** Detail produk: spesifikasi lengkap + tombol Tanya Ketersediaan (PBI 02, PBI 04). Produk nonaktif → 404. */
     public function show($slug)
     {
         $product = Product::active()

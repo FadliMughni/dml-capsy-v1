@@ -29,6 +29,14 @@ class EnsureUserHasRole
             return redirect()->route('member.portal');
         }
 
+        // Member yang dinonaktifkan Marketing (FR-25) langsung dikeluarkan.
+        if ($allowed === [UserRole::Member] && ! $user->is_active) {
+            auth()->logout();
+            $request->session()->invalidate();
+
+            return redirect()->route('member.portal')->withErrors(['email' => 'Akun member ini sedang dinonaktifkan. Silakan hubungi Tim Marketing.']);
+        }
+
         abort_unless($user->hasRole(...$allowed), 403, 'Anda tidak memiliki hak akses ke halaman ini.');
 
         // Pengguna multi-peran: halaman khusus satu peran (mis. /gudang/...) menjadikan peran itu aktif,

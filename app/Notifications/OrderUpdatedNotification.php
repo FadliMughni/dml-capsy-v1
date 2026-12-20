@@ -2,11 +2,12 @@
 
 namespace App\Notifications;
 
+use App\Enums\UserRole;
 use App\Models\Order;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
-/** Dikirim ke Marketing saat member mengonfirmasi/membatalkan pesanan atau mengunggah bukti bayar. */
+/** FR-31 — notifikasi perubahan pesanan untuk Member, Marketing, atau Gudang. */
 class OrderUpdatedNotification extends Notification
 {
     use Queueable;
@@ -15,6 +16,7 @@ class OrderUpdatedNotification extends Notification
         public readonly Order $order,
         public readonly string $title,
         public readonly string $message,
+        public readonly UserRole $audience = UserRole::Marketing,
     ) {}
 
     /**
@@ -34,7 +36,11 @@ class OrderUpdatedNotification extends Notification
             'type' => 'order_updated',
             'title' => $this->title,
             'message' => $this->message,
-            'url' => route('backoffice.marketing.orders.show', $this->order),
+            'url' => match ($this->audience) {
+                UserRole::Member => route('member.orders.show', $this->order),
+                UserRole::Gudang => route('backoffice.gudang.readiness.show', $this->order),
+                UserRole::Marketing => route('backoffice.marketing.orders.show', $this->order),
+            },
             'order_number' => $this->order->order_number,
             'status' => $this->order->status->value,
         ];

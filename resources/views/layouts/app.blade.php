@@ -32,13 +32,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-    {{-- Teks untuk JavaScript (toast, Daftar Permintaan) sesuai bahasa aktif --}}
+    {{-- Teks untuk JavaScript (toast, menu) sesuai bahasa aktif --}}
     <script>window.DML_LANG = @json(\App\Support\JsTranslations::all());</script>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen flex flex-col bg-page text-slate-100 font-sans antialiased selection:bg-red-600 selection:text-onaccent"
-      data-order-list-url="{{ route('order-list.index') }}">
+<body class="min-h-screen flex flex-col bg-page text-slate-100 font-sans antialiased selection:bg-red-600 selection:text-onaccent">
 
     <a href="#konten" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] btn btn-sm btn-primary">{{ __('Lewati ke konten') }}</a>
 
@@ -46,8 +45,9 @@
         $navItems = [
             ['route' => 'home', 'active' => 'home', 'label' => __('Beranda')],
             ['route' => 'catalog.index', 'active' => 'catalog.*', 'label' => __('Katalog Produk')],
+            ['route' => 'specs', 'active' => 'specs', 'label' => __('Spesifikasi Teknis')],
             ['route' => 'about', 'active' => 'about', 'label' => __('Profil Perusahaan')],
-            ['route' => 'contact', 'active' => 'contact', 'label' => __('Kontak')],
+            ['route' => 'contact', 'active' => 'contact', 'label' => __('Kontak & Penawaran')],
         ];
     @endphp
 
@@ -126,17 +126,15 @@
                     </div>
                 </details>
 
-                {{-- Daftar Permintaan + badge jumlah item (visibility of system status) --}}
-                <a href="{{ route('order-list.index') }}"
-                   class="relative inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold transition-colors {{ request()->routeIs('order-list.*') ? 'border-red-500 bg-red-600 text-onaccent' : 'border-slate-700 text-slate-100 hover:border-slate-500 hover:bg-slate-800' }}"
-                   aria-label="{{ __('Daftar Permintaan') }}">
+                {{-- CTA utama: Tanya Ketersediaan (FR-01, PBI 04) --}}
+                <a href="{{ route('inquiry.create') }}"
+                   class="inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-bold transition-colors {{ request()->routeIs('inquiry.*') ? 'bg-red-700 text-onaccent' : 'bg-red-600 text-onaccent hover:bg-red-500' }}"
+                   @if (request()->routeIs('inquiry.*')) aria-current="page" @endif>
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
                     </svg>
-                    <span class="hidden whitespace-nowrap sm:inline">{{ __('Daftar Permintaan') }}</span>
-                    <span data-order-count
-                          class="min-w-[1.375rem] rounded-full bg-onaccent px-1.5 text-center text-xs font-black leading-[1.375rem] text-red-700 {{ request()->routeIs('order-list.*') ? '' : 'light:bg-red-600 light:text-onaccent' }}"
-                          aria-live="polite">0</span>
+                    <span class="hidden sm:inline">{{ __('Tanya Ketersediaan') }}</span>
+                    <span class="sm:hidden">{{ __('Tanya') }}</span>
                 </a>
 
                 <button id="mobileMenuBtn" type="button" class="rounded-lg p-2 text-slate-300 hover:bg-slate-800 hover:text-white xl:hidden"
@@ -198,8 +196,8 @@
                     @foreach ($navItems as $item)
                         <li><a href="{{ route($item['route']) }}" class="hover:text-white">{{ $item['label'] }}</a></li>
                     @endforeach
-                    <li><a href="{{ route('catalog.index') }}#panduan-material" class="hover:text-white">{{ __('Panduan Memilih Material') }}</a></li>
-                    <li><a href="{{ route('order-list.index') }}" class="hover:text-white">{{ __('Daftar Permintaan') }}</a></li>
+                    <li><a href="{{ route('inquiry.create') }}" class="hover:text-white">{{ __('Tanya Ketersediaan') }}</a></li>
+                    <li><a href="{{ route('member.portal') }}" class="hover:text-white">{{ __('Member Portal') }}</a></li>
                 </ul>
             </div>
 

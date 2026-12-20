@@ -88,7 +88,7 @@
         <section class="bg-white rounded-xl border border-slate-200 p-5" aria-labelledby="tindak-lanjut">
             <h2 id="tindak-lanjut" class="font-bold mb-4">Catatan Tindak Lanjut Komunikasi</h2>
 
-            @if ($inquiry->status !== InquiryStatus::Ditindaklanjuti)
+            @if (! in_array($inquiry->status, [InquiryStatus::Ditindaklanjuti, InquiryStatus::Dikonversi], true))
                 <form method="POST" action="{{ route('backoffice.marketing.inquiries.follow-ups.store', $inquiry) }}" class="grid gap-3 sm:grid-cols-2 mb-6 p-4 rounded-lg bg-slate-50 border border-slate-200">
                     @csrf
                     <div>
@@ -132,6 +132,11 @@
         </section>
     </div>
 
+    {{-- FR-32: riwayat status inquiry --}}
+    <div class="lg:col-span-2 lg:row-start-2">
+        @include('backoffice.partials.order-history', ['histories' => $inquiry->statusHistories, 'title' => 'Riwayat Perubahan Status Inquiry'])
+    </div>
+
     {{-- KOLOM KANAN: AKSI --}}
     <aside class="space-y-6">
         <section class="bg-white rounded-xl border border-slate-200 p-5" aria-labelledby="aksi">
@@ -144,18 +149,18 @@
             </a>
             <p class="text-xs text-slate-600 mt-2">Pesan otomatis berisi nomor inquiry{{ $verification?->result ? ' dan hasil verifikasi' : '' }}. Komunikasi dilakukan di luar sistem, lalu catat hasilnya di kolom tindak lanjut.</p>
 
-            {{-- Pesanan member (penawaran harga → Member Portal) --}}
+            {{-- FR-19: konversi inquiry menjadi pesanan --}}
             @if ($inquiry->order)
                 <hr class="my-5 border-slate-200">
-                <p class="text-sm font-semibold">Pesanan member</p>
+                <p class="text-sm font-semibold">Dikonversi menjadi pesanan</p>
                 <a href="{{ route('backoffice.marketing.orders.show', $inquiry->order) }}" class="mt-2 flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2.5 text-sm hover:bg-slate-50">
                     <span class="font-mono font-semibold">{{ $inquiry->order->order_number }}</span>
                     @include('backoffice.partials.status-badge', ['status' => $inquiry->order->status])
                 </a>
             @elseif ($inquiry->canCreateOrder())
                 <hr class="my-5 border-slate-200">
-                <a href="{{ route('backoffice.marketing.orders.create', $inquiry) }}" class="w-full inline-flex items-center justify-center rounded-lg bg-red-700 hover:bg-red-800 text-white font-bold px-4 py-2.5 text-sm">Buat Pesanan (Penawaran Harga)</a>
-                <p class="text-xs text-slate-600 mt-2">Penawaran dikirim ke Member Portal{{ $inquiry->member ? ' milik '.$inquiry->member->name : '' }}; member mengonfirmasi lalu membayar di sana.</p>
+                <a href="{{ route('backoffice.marketing.orders.create', $inquiry) }}" class="w-full inline-flex items-center justify-center rounded-lg bg-red-700 hover:bg-red-800 text-white font-bold px-4 py-2.5 text-sm">Konversi menjadi Pesanan</a>
+                <p class="text-xs text-slate-600 mt-2">Gunakan setelah customer menyetujui hasil verifikasi. Data inquiry dipakai tanpa input ulang{{ $inquiry->requiresIndent() ? '; karena bahan tidak tersedia, pesanan dibuat sebagai indent' : '' }}.</p>
             @endif
 
             @if ($inquiry->status === InquiryStatus::Baru)

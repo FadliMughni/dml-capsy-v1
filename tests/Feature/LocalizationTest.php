@@ -84,7 +84,8 @@ class LocalizationTest extends TestCase
                 route('catalog.show', $product->slug),
                 route('about'),
                 route('contact'),
-                route('order-list.index'),
+                route('inquiry.create'),
+                route('specs'),
                 route('member.portal'),
             ] as $url) {
                 $this->get($url)->assertOk()->assertSee('lang="'.Locales::htmlLang($locale).'"', false);
@@ -95,18 +96,19 @@ class LocalizationTest extends TestCase
     public function test_javascript_texts_follow_active_language(): void
     {
         $this->withSession([Locales::SESSION_KEY => 'ru'])
-            ->get(route('order-list.index'))
+            ->get(route('home'))
             ->assertOk()
             ->assertSee('window.DML_LANG', false)
-            ->assertSee(json_encode('Список запроса очищен.', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT), false);
+            ->assertSee(json_encode('Открыть меню', JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT), false);
     }
 
-    public function test_order_validation_messages_follow_active_language(): void
+    public function test_inquiry_validation_messages_follow_active_language(): void
     {
         $this->withSession([Locales::SESSION_KEY => 'en'])
-            ->postJson(route('order-list.store'), ['items' => []])
+            ->postJson(route('inquiry.store'), ['quantity' => 0])
             ->assertUnprocessable()
-            ->assertJsonFragment(['The Request List is empty. Add at least one product.']);
+            ->assertJsonFragment(['Full name / PIC is required.'])
+            ->assertJsonFragment(['Choose a product from the catalog or enter a custom product name.']);
     }
 
     public function test_backoffice_stays_in_indonesian(): void
@@ -145,7 +147,7 @@ class LocalizationTest extends TestCase
             glob(resource_path('views/pages/*.blade.php')),
             glob(resource_path('views/pages/partials/*.blade.php')),
             glob(resource_path('views/components/*.blade.php')),
-            [resource_path('views/layouts/app.blade.php'), app_path('Support/MaterialGuide.php'), app_path('Http/Requests/StoreOrderListRequest.php')],
+            [resource_path('views/layouts/app.blade.php'), app_path('Support/MaterialGuide.php'), app_path('Http/Requests/StoreInquiryRequest.php')],
         );
 
         $keys = [];

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,16 +29,26 @@ class Order extends Model
         'payment_proof_path', 'payment_sender_name', 'payment_transfer_date', 'payment_uploaded_at',
         'payment_verified_at', 'payment_verified_by', 'payment_rejection_note',
         'courier', 'tracking_number', 'shipped_at', 'delivered_at', 'pod_receiver_name', 'pod_photo_path', 'pod_notes',
+        'is_indent', 'indent_estimate', 'fulfillment_terms', 'payment_status', 'payment_terms', 'invoice_issued_at',
+        'production_started_at', 'ready_at', 'ready_by', 'completed_at', 'cancelled_by',
     ];
 
     protected $attributes = [
         'status' => 'Menunggu Konfirmasi',
+        'payment_status' => 'Belum Ditagihkan',
+        'is_indent' => false,
     ];
 
     protected function casts(): array
     {
         return [
             'status' => OrderStatus::class,
+            'payment_status' => PaymentStatus::class,
+            'is_indent' => 'boolean',
+            'invoice_issued_at' => 'datetime',
+            'production_started_at' => 'datetime',
+            'ready_at' => 'datetime',
+            'completed_at' => 'datetime',
             'subtotal' => 'integer',
             'shipping_cost' => 'integer',
             'total' => 'integer',
@@ -76,6 +87,16 @@ class Order extends Model
     public function paymentVerifier(): BelongsTo
     {
         return $this->belongsTo(User::class, 'payment_verified_by');
+    }
+
+    public function readyBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'ready_by');
+    }
+
+    public function cancelledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
     }
 
     public function items(): HasMany
@@ -136,8 +157,22 @@ class Order extends Model
     public function isPaymentOverdue(): bool
     {
         return $this->status === OrderStatus::MenungguPembayaran
+            && $this->payment_status !== PaymentStatus::MenungguVerifikasi
             && $this->payment_due_date
             && $this->payment_due_date->endOfDay()->isPast();
+    }
+
+    /** Member boleh mengunggah (ulang) bukti pembayaran. */
+    public function canUploadPayment(): bool
+    {
+        return $this->status === OrderStatus::MenungguPembayaran
+            && in_array($this->payment_status, [PaymentStatus::BelumDibayar, PaymentStatus::Ditolak], true);
+    }
+
+    /** Lama pemenuhan (hari) dari pesanan dibuat sampai barang diterima — untuk laporan (FR-26). */
+    public function fulfillmentDays(): ?float
+    {
+        return $this->delivered_at ? round($this->created_at->diffInHours($this->delivered_at) / 24, 1) : null;
     }
 
     /** Ringkasan produk untuk daftar: "Produk A + 2 produk lain". */

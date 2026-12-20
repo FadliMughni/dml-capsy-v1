@@ -6,7 +6,8 @@ namespace App\Enums;
  * Status inquiry (Sprint 2).
  * Nilai disimpan apa adanya di kolom `inquiries.status` (kompatibel dengan data Sprint 1).
  *
- * Alur: Inquiry Baru → Menunggu Verifikasi Gudang → Tersedia / Tersedia Sebagian / Tidak Tersedia → Ditindaklanjuti
+ * Alur (Tabel 2 laporan): Inquiry Baru → Menunggu Verifikasi Gudang → Tersedia / Tersedia Sebagian / Tidak Tersedia
+ * → Ditindaklanjuti → Dikonversi (menjadi pesanan, FR-19). Konversi juga boleh langsung dari hasil verifikasi.
  */
 enum InquiryStatus: string
 {
@@ -16,6 +17,7 @@ enum InquiryStatus: string
     case TersediaSebagian = 'Tersedia Sebagian';
     case TidakTersedia = 'Tidak Tersedia';
     case Ditindaklanjuti = 'Ditindaklanjuti';
+    case Dikonversi = 'Dikonversi';
 
     public function label(): string
     {
@@ -30,8 +32,9 @@ enum InquiryStatus: string
         return match ($this) {
             self::Baru => [self::MenungguVerifikasi],
             self::MenungguVerifikasi => [self::Tersedia, self::TersediaSebagian, self::TidakTersedia],
-            self::Tersedia, self::TersediaSebagian, self::TidakTersedia => [self::Ditindaklanjuti],
-            self::Ditindaklanjuti => [],
+            self::Tersedia, self::TersediaSebagian, self::TidakTersedia => [self::Ditindaklanjuti, self::Dikonversi],
+            self::Ditindaklanjuti => [self::Dikonversi],
+            self::Dikonversi => [],
         };
     }
 
@@ -44,7 +47,7 @@ enum InquiryStatus: string
     public function actorRole(): ?UserRole
     {
         return match ($this) {
-            self::MenungguVerifikasi, self::Ditindaklanjuti => UserRole::Marketing,
+            self::MenungguVerifikasi, self::Ditindaklanjuti, self::Dikonversi => UserRole::Marketing,
             self::Tersedia, self::TersediaSebagian, self::TidakTersedia => UserRole::Gudang,
             self::Baru => null, // hanya dibuat oleh sistem saat customer mengirim form
         };
@@ -66,6 +69,7 @@ enum InquiryStatus: string
             self::TersediaSebagian => 'bg-orange-100 text-orange-900 ring-orange-300',
             self::TidakTersedia => 'bg-red-100 text-red-900 ring-red-300',
             self::Ditindaklanjuti => 'bg-slate-200 text-slate-900 ring-slate-400',
+            self::Dikonversi => 'bg-violet-100 text-violet-900 ring-violet-300',
         };
     }
 }

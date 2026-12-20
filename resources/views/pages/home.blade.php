@@ -3,8 +3,8 @@
 @section('title', 'PT Duta Mitra Luhur (Duta Rubber) - '.__('Solusi Material Karet Industri & Manufaktur'))
 
 {{--
-    Beranda = pengantar. Satu tujuan: mengarahkan pengunjung ke Katalog.
-    Section: Hero → Keunggulan → Produk Unggulan → Cara Memesan + CTA ke Katalog.
+    Beranda (FR-01): ringkasan perusahaan, produk unggulan, dan CTA "Tanya Ketersediaan" serta "Hubungi Kami".
+    Section: Hero → Keunggulan → Produk Unggulan → Alur Pengadaan & Penawaran.
 --}}
 @section('content')
 
@@ -23,13 +23,15 @@
             <span class="block text-red-500">{{ __('SEGALA KEBUTUHAN INDUSTRI') }}</span>
         </h1>
         <p class="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
-            {{ __('Sol sepatu, seal, plug rubber, mudguard, cover stir mobil, hingga komponen karet custom — diproduksi di pabrik kami sendiri di Tangerang.') }}
+            {{ __('SIR, rubber soles, seal, plug rubber, mudguard, cover stir mobil, hingga bahan baku karet — diproduksi dan disalurkan dari pabrik kami di Tangerang.') }}
         </p>
-        <div class="mt-10 flex justify-center">
+        <div class="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <a href="{{ route('catalog.index') }}" class="btn btn-primary btn-lg">
                 {{ __('Jelajahi Katalog Lengkap') }}
                 <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
             </a>
+            <a href="{{ route('inquiry.create') }}" class="btn btn-secondary btn-lg">{{ __('Tanya Stok / RFQ') }}</a>
+            <a href="{{ route('contact') }}" class="btn-link">{{ __('Hubungi Kami') }} →</a>
         </div>
 
         @if (count($stats))
@@ -57,7 +59,7 @@
                 [__('Produksi mandiri'), __('Mesin kneader, open mill, hydraulic press, dan trimming di satu lokasi — lead time lebih terkendali.')],
                 [__('Lab uji mutu'), __('Uji kekerasan Shore A, tarik, abrasi, dan ozon untuk setiap formula kompon.')],
                 [__('Bisa custom'), __('Menerima gambar teknik, sampel fisik, atau reverse engineering komponen karet aus.')],
-                [__('Pesan mudah'), __('Pilih produk, isi jumlah, kirim lewat WhatsApp. Tim Marketing membalas dengan ketersediaan & harga.')],
+                [__('Tanya tanpa login'), __('Isi formulir Tanya Ketersediaan, inquiry tercatat resmi, dan WhatsApp Tim Marketing langsung terbuka.')],
             ] as [$title, $body])
                 <li class="border-l-2 border-red-600 pl-4">
                     <h3 class="font-bold text-white">{{ $title }}</h3>
@@ -94,19 +96,20 @@
 </section>
 @endif
 
-{{-- CARA MEMESAN + CTA KE KATALOG --}}
+{{-- ALUR PENGADAAN & PENAWARAN --}}
 <section class="section section-alt">
     <div class="container-page">
         <div class="mx-auto max-w-3xl text-center">
-            <p class="eyebrow">{{ __('Cara memesan') }}</p>
-            <h2 class="section-title">{{ __('Tiga langkah, tanpa perlu daftar akun') }}</h2>
+            <p class="eyebrow">{{ __('Alur pengadaan & penawaran') }}</p>
+            <h2 class="section-title">{{ __('Dari pertanyaan sampai barang diterima') }}</h2>
         </div>
 
-        <ol class="mx-auto mt-10 grid max-w-5xl gap-8 md:grid-cols-3">
+        <ol class="mx-auto mt-10 grid max-w-6xl gap-8 sm:grid-cols-2 lg:grid-cols-4">
             @foreach ([
-                [__('Jelajahi produk'), __('Cari di katalog berdasarkan kategori atau material yang Anda butuhkan.')],
-                [__('Pilih produk'), __('Klik "+ Tambah ke Daftar Pesanan", lalu isi jumlah, ukuran, dan warna di Daftar Permintaan.')],
-                [__('Ajukan via WhatsApp'), __('Klik "Kirim Permintaan via WhatsApp". Tim Marketing kami membalas dengan ketersediaan & harga.')],
+                [__('Tanya ketersediaan'), __('Pilih produk di katalog lalu isi formulir Tanya Ketersediaan — tanpa perlu membuat akun.')],
+                [__('Verifikasi bahan'), __('Tim Marketing mengecek ketersediaan bahan ke Gudang dan menghubungi Anda via WhatsApp.')],
+                [__('Konfirmasi & bayar'), __('Setelah sepakat, daftar Member untuk mengonfirmasi pesanan dan mengunggah bukti pembayaran.')],
+                [__('Pantau hingga diterima'), __('Pantau produksi, pengiriman, hingga Proof of Delivery di Member Portal.')],
             ] as $i => [$title, $body])
                 <li class="text-center">
                     <span class="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-red-600 text-sm font-black text-onaccent">{{ $i + 1 }}</span>
@@ -116,8 +119,9 @@
             @endforeach
         </ol>
 
-        <div class="mt-12 flex justify-center">
-            <a href="{{ route('catalog.index') }}" class="btn btn-primary btn-lg">{{ __('Mulai dari Katalog') }}</a>
+        <div class="mt-12 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <a href="{{ route('inquiry.create') }}" class="btn btn-primary btn-lg">{{ __('Tanya Ketersediaan') }}</a>
+            <a href="{{ route('member.portal') }}" class="btn btn-secondary btn-lg">{{ __('Member Portal') }}</a>
         </div>
     </div>
 </section>

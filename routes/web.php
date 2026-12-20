@@ -9,7 +9,7 @@ use App\Http\Controllers\Backoffice\RoleController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\Member;
-use App\Http\Controllers\OrderListController;
+use App\Http\Controllers\InquiryController;
 use App\Http\Controllers\ProductController;
 use App\Support\Locales;
 use Illuminate\Support\Facades\Route;
@@ -28,23 +28,21 @@ Route::get('/kontak', [CompanyController::class, 'contact'])->name('contact');
 // Pilihan bahasa website publik
 Route::get('/bahasa/{locale}', LocaleController::class)->whereIn('locale', array_keys(Locales::SUPPORTED))->name('locale.switch');
 
-// PBI 05 & PBI 06 - Katalog Produk (+ Panduan Memilih Material), Filter, Pencarian, & Detail
+// PBI 02 & PBI 03 - Katalog Produk, Detail, Pencarian & Filter
 Route::get('/katalog', [ProductController::class, 'index'])->name('catalog.index');
 Route::get('/katalog/{slug}', [ProductController::class, 'show'])->name('catalog.show');
+Route::get('/spesifikasi-teknis', [ProductController::class, 'specs'])->name('specs');
 
-// PBI 09-11 (revisi): Daftar Permintaan multi-produk → simpan LOI → WhatsApp
-Route::get('/daftar-permintaan', [OrderListController::class, 'index'])->name('order-list.index');
-Route::post('/daftar-permintaan', [OrderListController::class, 'store'])
-    ->middleware('throttle:10,1')
-    ->name('order-list.store');
-Route::get('/daftar-permintaan/terkirim/{number}', [OrderListController::class, 'sent'])->name('order-list.sent');
+// PBI 06, 07, 08 - Form Tanya Ketersediaan, Validasi & Penyimpanan Inquiry, Pengalihan WhatsApp (wa.me)
+Route::get('/tanya-ketersediaan', [InquiryController::class, 'create'])->name('inquiry.create');
+Route::post('/tanya-ketersediaan', [InquiryController::class, 'store'])->middleware('throttle:10,1')->name('inquiry.store');
+Route::get('/tanya-ketersediaan/terkirim/{number}', [InquiryController::class, 'sent'])->name('inquiry.sent');
 
-// Halaman lama yang digabung/dihapus → arahkan ke penggantinya (tautan & bookmark lama tetap jalan)
+// Tautan lama tetap berfungsi
 Route::permanentRedirect('/tentang-pabrik', '/profil-perusahaan');
-Route::permanentRedirect('/spesifikasi-teknis', '/katalog#panduan-material');
-Route::permanentRedirect('/tanya-ketersediaan', '/daftar-permintaan');
-Route::permanentRedirect('/penawaran', '/daftar-permintaan');
-Route::get('/inquiry/sukses/{number}', fn (string $number) => redirect()->route('order-list.sent', $number, 301));
+Route::permanentRedirect('/penawaran', '/tanya-ketersediaan');
+Route::permanentRedirect('/daftar-permintaan', '/tanya-ketersediaan');
+Route::get('/inquiry/sukses/{number}', fn (string $number) => redirect()->route('inquiry.sent', $number, 301));
 
 /*
 |--------------------------------------------------------------------------
@@ -68,10 +66,13 @@ Route::prefix('member')->name('member.')->group(function () {
         Route::get('pesanan/{order}', [Member\OrderController::class, 'show'])->name('orders.show');
         // UC-08 - Mengonfirmasi Pesanan
         Route::post('pesanan/{order}/konfirmasi', [Member\OrderController::class, 'confirm'])->name('orders.confirm');
-        Route::post('pesanan/{order}/batalkan', [Member\OrderController::class, 'cancel'])->name('orders.cancel');
         // UC-09 - Informasi & unggah bukti pembayaran
         Route::post('pesanan/{order}/bukti-bayar', [Member\OrderController::class, 'uploadPayment'])->middleware('throttle:10,1')->name('orders.payment');
         Route::get('pesanan/{order}/berkas/{type}', [Member\OrderController::class, 'file'])->name('orders.file');
+        // FR-31 - Notifikasi perubahan status
+        Route::get('notifikasi', [Member\OrderController::class, 'notifications'])->name('notifications');
+        Route::post('notifikasi/baca-semua', [Member\OrderController::class, 'readAllNotifications'])->name('notifications.read-all');
+        Route::post('notifikasi/{id}/baca', [Member\OrderController::class, 'readNotification'])->name('notifications.read');
     });
 });
 
@@ -118,16 +119,33 @@ Route::prefix('backoffice')->name('backoffice.')->group(function () {
             // PBI 17 - Tandai Ditindaklanjuti
             Route::post('inquiry/{inquiry}/ditindaklanjuti', [Marketing\InquiryController::class, 'markFollowedUp'])->name('inquiries.mark-followed-up');
 
-            // Pesanan member: penawaran dari LOI, verifikasi pembayaran, pengiriman, Proof of Delivery
-            Route::get('inquiry/{inquiry}/buat-pesanan', [Marketing\OrderController::class, 'create'])->name('orders.create');
-            Route::post('inquiry/{inquiry}/buat-pesanan', [Marketing\OrderController::class, 'store'])->name('orders.store');
+            // PBI 18-22 - Konversi inquiry, data pesanan, pembayaran, produksi, pengiriman & Proof of Delivery
+            Route::get('inquiry/{inquiry}/konversi', [Marketing\OrderController::class, 'create'])->name('orders.create');
+            Route::post('inquiry/{inquiry}/konversi', [Marketing\OrderController::class, 'store'])->name('orders.store');
             Route::get('pesanan', [Marketing\OrderController::class, 'index'])->name('orders.index');
             Route::get('pesanan/{order}', [Marketing\OrderController::class, 'show'])->name('orders.show');
+            Route::get('pesanan/{order}/ubah', [Marketing\OrderController::class, 'edit'])->name('orders.edit');
+            Route::put('pesanan/{order}', [Marketing\OrderController::class, 'update'])->name('orders.update');
+            Route::post('pesanan/{order}/tagihan', [Marketing\OrderController::class, 'issueInvoice'])->name('orders.invoice');
             Route::post('pesanan/{order}/verifikasi-pembayaran', [Marketing\OrderController::class, 'approvePayment'])->name('orders.payment.approve');
             Route::post('pesanan/{order}/tolak-pembayaran', [Marketing\OrderController::class, 'rejectPayment'])->name('orders.payment.reject');
+            Route::post('pesanan/{order}/produksi', [Marketing\OrderController::class, 'startProduction'])->name('orders.production');
             Route::post('pesanan/{order}/kirim', [Marketing\OrderController::class, 'ship'])->name('orders.ship');
             Route::post('pesanan/{order}/diterima', [Marketing\OrderController::class, 'deliver'])->name('orders.deliver');
+            Route::post('pesanan/{order}/selesai', [Marketing\OrderController::class, 'complete'])->name('orders.complete');
+            Route::post('pesanan/{order}/batalkan', [Marketing\OrderController::class, 'cancel'])->name('orders.cancel');
             Route::get('pesanan/{order}/berkas/{type}', [Marketing\OrderController::class, 'file'])->name('orders.file');
+
+            // PBI 25 - Manajemen Data Member
+            Route::get('member', [Marketing\MemberController::class, 'index'])->name('members.index');
+            Route::get('member/{member}', [Marketing\MemberController::class, 'show'])->name('members.show');
+            Route::get('member/{member}/ubah', [Marketing\MemberController::class, 'edit'])->name('members.edit');
+            Route::put('member/{member}', [Marketing\MemberController::class, 'update'])->name('members.update');
+            Route::patch('member/{member}/status', [Marketing\MemberController::class, 'toggle'])->name('members.toggle');
+
+            // PBI 26 - Rekapitulasi dan Laporan Pesanan
+            Route::get('laporan', [Marketing\ReportController::class, 'index'])->name('reports.index');
+            Route::get('laporan/unduh', [Marketing\ReportController::class, 'export'])->name('reports.export');
 
             // PBI 24 - Konten katalog & company profile
             Route::resource('kategori', Marketing\CategoryController::class)
@@ -154,6 +172,12 @@ Route::prefix('backoffice')->name('backoffice.')->group(function () {
             Route::get('verifikasi', [Gudang\VerificationController::class, 'index'])->name('verifications.index');
             Route::get('verifikasi/{verificationRequest}', [Gudang\VerificationController::class, 'show'])->name('verifications.show');
             Route::put('verifikasi/{verificationRequest}', [Gudang\VerificationController::class, 'update'])->name('verifications.update');
+
+            // PBI 21 - Pemantauan produksi & pembaruan status kesiapan barang (FR-29, FR-30)
+            Route::get('kesiapan-barang', [Gudang\ReadinessController::class, 'index'])->name('readiness.index');
+            Route::get('kesiapan-barang/{order}', [Gudang\ReadinessController::class, 'show'])->name('readiness.show');
+            Route::post('kesiapan-barang/{order}/persiapan', [Gudang\ReadinessController::class, 'start'])->name('readiness.start');
+            Route::post('kesiapan-barang/{order}/siap', [Gudang\ReadinessController::class, 'ready'])->name('readiness.ready');
         });
     });
 });

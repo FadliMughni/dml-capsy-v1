@@ -44,22 +44,37 @@ class Inquiry extends Model
         ];
     }
 
-    /** Member yang mengirim LOI (kosong bila dikirim tanpa akun). */
+    /** Member yang mengirim inquiry saat login (kosong bila dikirim sebagai Guest). */
     public function member(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
     }
 
-    /** Pesanan yang dibuat Marketing dari LOI ini (UC-08). */
+    /** Pesanan hasil konversi inquiry ini (FR-19). */
     public function order(): HasOne
     {
         return $this->hasOne(Order::class);
     }
 
-    /** Pesanan hanya dibuat setelah bahan dicek Gudang dan (sebagian) tersedia. */
+    /** Pesanan dibuat dari inquiry yang sudah diverifikasi Gudang (Tabel 2 no. 5, FR-19). */
     public function canCreateOrder(): bool
     {
-        return in_array($this->status, [InquiryStatus::Tersedia, InquiryStatus::TersediaSebagian, InquiryStatus::Ditindaklanjuti], true);
+        return $this->status->canTransitionTo(InquiryStatus::Dikonversi);
+    }
+
+    /** FR-19: bahan belum (seluruhnya) tersedia → pesanan hanya bisa dibuat sebagai indent. */
+    public function requiresIndent(): bool
+    {
+        $result = $this->relationLoaded('latestVerification') ? $this->latestVerification?->result : $this->latestVerification()->value('result');
+        $value = $result instanceof \BackedEnum ? $result->value : $result;
+
+        return $value === \App\Enums\VerificationResult::TidakTersedia->value;
+    }
+
+    /** FR-32: riwayat status (terlama → terbaru). */
+    public function statusHistories(): HasMany
+    {
+        return $this->hasMany(InquiryStatusHistory::class)->orderBy('created_at')->orderBy('id');
     }
 
     public function product(): BelongsTo
@@ -67,7 +82,7 @@ class Inquiry extends Model
         return $this->belongsTo(Product::class, 'product_id');
     }
 
-    /** Produk-produk dalam Letter of Interest (revisi UX). Inquiry lama (Sprint 1) tidak punya item. */
+    /** Rincian produk inquiry (satu baris per produk). Inquiry lama (Sprint 1) tidak punya item. */
     public function items(): HasMany
     {
         return $this->hasMany(InquiryItem::class)->orderBy('sort_order')->orderBy('id');
@@ -114,26 +129,17 @@ class Inquiry extends Model
         });
     }
 
+    /** FR-08 — nomor inquiry: INQ-YYYYMMDD-XXXX (urut per hari). */
     public static function generateInquiryNumber(): string
     {
-        $date = date('Ymd');
-        $random = strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
-        $count = self::whereDate('created_at', today())->count() + 1;
-        $sequence = str_pad($count, 3, '0', STR_PAD_LEFT);
-
-        return "INQ-{$date}-{$sequence}{$random}";
-    }
-
-    /** Nomor Letter of Interest: LOI-YYYYMMDD-XXXX (urut per hari). */
-    public static function generateLoiNumber(): string
-    {
-        $prefix = 'LOI-'.now()->format('Ymd').'-';
+        $prefix = 'INQ-'.now()->format('Ymd').'-';
 
         $last = self::where('inquiry_number', 'like', $prefix.'%')
+            ->where('inquiry_number', 'not like', '%DEMO%')
             ->orderByDesc('inquiry_number')
             ->value('inquiry_number');
 
-        $next = $last ? ((int) substr($last, strlen($prefix))) + 1 : 1;
+        $next = $last && ctype_digit(substr($last, strlen($prefix))) ? ((int) substr($last, strlen($prefix))) + 1 : 1;
 
         return $prefix.str_pad((string) $next, 4, '0', STR_PAD_LEFT);
     }
@@ -221,9 +227,9 @@ class Inquiry extends Model
         $lines = [
             'Halo Tim Marketing PT Duta Mitra Luhur (Duta Rubber),',
             '',
-            'Saya ingin mengajukan pemesanan untuk produk berikut:',
+            'Saya ingin menanyakan ketersediaan produk berikut:',
             '',
-            "*No. Permintaan:* {$this->inquiry_number}",
+            "*No. Inquiry:* {$this->inquiry_number}",
         ];
         if ($this->name) {
             $lines[] = "*Nama:* {$this->name}";
@@ -231,12 +237,15 @@ class Inquiry extends Model
         if ($this->company) {
             $lines[] = "*Perusahaan:* {$this->company}";
         }
+        if ($this->phone) {
+            $lines[] = "*WhatsApp:* {$this->phone}";
+        }
         if ($this->email) {
             $lines[] = "*Email:* {$this->email}";
         }
 
         $lines[] = '';
-        $lines[] = '*Daftar Produk:*';
+        $lines[] = '*Kebutuhan Produk:*';
         foreach ($this->items as $i => $item) {
             $lines[] = ($i + 1).'. '.$item->product_name.($item->is_custom ? ' (produk custom)' : '');
             $lines[] = '   - Jumlah: '.$item->quantityLabel();
@@ -269,7 +278,7 @@ class Inquiry extends Model
 
         $text = 'Halo Bapak/Ibu'.($this->name ? " {$this->name}" : '').",\n\n";
         $text .= 'Kami dari Tim Marketing PT Duta Mitra Luhur (Duta Rubber)'.($senderName ? " ({$senderName})" : '')." menindaklanjuti permintaan Anda:\n\n";
-        $text .= "📌 *No. Permintaan:* {$this->inquiry_number}\n";
+        $text .= "📌 *No. Inquiry:* {$this->inquiry_number}\n";
 
         if ($this->hasItems()) {
             foreach ($this->items as $i => $item) {
@@ -300,7 +309,7 @@ class Inquiry extends Model
             $text .= 'Permintaan Anda sedang kami proses. Kami akan segera mengabarkan hasil pengecekan ketersediaan bahan. Terima kasih.';
         }
 
-        // LOI tidak wajib menyertakan nomor telepon: tanpa nomor, WhatsApp meminta Marketing memilih kontak.
+        // Inquiry lama tanpa nomor telepon: WhatsApp meminta Marketing memilih kontak.
         $number = $this->phone ? self::normalizeWhatsAppNumber($this->phone) : '';
 
         return 'https://wa.me/'.$number.'?text='.rawurlencode($text);

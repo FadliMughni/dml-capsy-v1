@@ -6,6 +6,7 @@ use App\Enums\InquiryStatus;
 use App\Enums\UserRole;
 use App\Enums\VerificationResult;
 use App\Models\Inquiry;
+use App\Models\InquiryStatusHistory;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -55,6 +56,7 @@ class InquirySeeder extends Seeder
             ]);
             $inquiry->forceFill(['created_at' => $createdAt, 'updated_at' => $createdAt])->save();
             $inquiry->update(['whatsapp_url' => $inquiry->buildWhatsAppMessage()]);
+            InquiryStatusHistory::record($inquiry, null, InquiryStatus::Baru, null, 'Inquiry dikirim melalui formulir Tanya Ketersediaan.', $createdAt);
 
             if ($s['status'] === InquiryStatus::Baru) {
                 continue;
@@ -66,6 +68,7 @@ class InquirySeeder extends Seeder
                 'requested_at' => $createdAt->copy()->addHours(2),
                 'request_notes' => 'Mohon cek ketersediaan kompon & kapasitas cetak.',
             ]);
+            InquiryStatusHistory::record($inquiry, InquiryStatus::Baru, InquiryStatus::MenungguVerifikasi, $marketing, null, $createdAt->copy()->addHours(2));
 
             $result = match ($s['status']) {
                 InquiryStatus::Tersedia, InquiryStatus::Ditindaklanjuti => VerificationResult::Tersedia,
@@ -92,6 +95,7 @@ class InquirySeeder extends Seeder
                 'verified_by' => $gudang->id,
                 'verified_at' => $verifiedAt,
             ]);
+            InquiryStatusHistory::record($inquiry, InquiryStatus::MenungguVerifikasi, $result->toInquiryStatus(), $gudang, null, $verifiedAt);
 
             if ($s['status'] === InquiryStatus::Ditindaklanjuti) {
                 $inquiry->followUps()->create([
@@ -100,6 +104,7 @@ class InquirySeeder extends Seeder
                     'channel' => 'WhatsApp',
                     'notes' => 'Customer sudah dikabari stok tersedia dan meminta penawaran harga resmi.',
                 ]);
+                InquiryStatusHistory::record($inquiry, $result->toInquiryStatus(), InquiryStatus::Ditindaklanjuti, $marketing, null, $verifiedAt->copy()->addHour());
             }
         }
     }

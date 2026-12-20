@@ -3,6 +3,7 @@
 @section('title', 'Pesanan '.$order->order_number.' · '.__('Member Portal').' - PT Duta Mitra Luhur')
 
 @use('App\Enums\OrderStatus')
+@use('App\Enums\PaymentStatus')
 @use('App\Models\Order')
 
 {{--
@@ -34,7 +35,7 @@
                 <p class="font-mono text-2xl font-black text-white sm:text-3xl">{{ $order->order_number }}</p>
                 <p class="mt-1 text-sm text-slate-400">
                     Dibuat {{ $order->created_at->translatedFormat('d F Y') }}
-                    @if ($order->inquiry) · dari permintaan <span class="font-mono text-slate-300">{{ $order->inquiry->inquiry_number }}</span>@endif
+                        @if ($order->inquiry) · dari inquiry <span class="font-mono text-slate-300">{{ $order->inquiry->inquiry_number }}</span>@endif
                 </p>
             </div>
             <div class="sm:text-right">
@@ -50,18 +51,18 @@
                 @if ($order->cancel_reason)<p class="mt-1">Alasan: {{ $order->cancel_reason }}</p>@endif
             </div>
         @else
-            <ol class="mt-8 grid grid-cols-3 gap-y-6 sm:grid-cols-6" aria-label="Tahapan pesanan">
+            <ol class="mt-8 grid grid-cols-3 gap-y-6 sm:grid-cols-5 lg:grid-cols-9" aria-label="Tahapan pesanan">
                 @foreach (OrderStatus::STEPS as $i => $s)
                     @php($state = $i < $step || $status === OrderStatus::Selesai ? 'done' : ($i === $step ? 'current' : 'todo'))
                     <li class="relative flex flex-col items-center text-center" @if ($state === 'current') aria-current="step" @endif>
                         @unless ($loop->first)
-                            <span class="absolute right-1/2 top-4 h-0.5 w-full -translate-y-1/2 {{ $i <= $step ? 'bg-red-600' : 'bg-slate-800' }} {{ $i === 3 ? 'max-sm:hidden' : '' }}" aria-hidden="true"></span>
+                            <span class="absolute right-1/2 top-4 h-0.5 w-full -translate-y-1/2 {{ $i <= $step ? 'bg-red-600' : 'bg-slate-800' }} {{ in_array($i, [3, 6], true) ? 'max-sm:hidden' : '' }} {{ $i === 5 ? 'sm:max-lg:hidden' : '' }}" aria-hidden="true"></span>
                         @endunless
                         <span class="relative z-10 flex h-8 w-8 items-center justify-center rounded-full text-sm font-black
                             {{ $state === 'done' ? 'bg-red-600 text-onaccent' : ($state === 'current' ? 'bg-page text-red-400 ring-2 ring-red-500' : 'bg-slate-800 text-slate-400') }}">
                             {{ $state === 'done' ? '✓' : $i + 1 }}
                         </span>
-                        <span class="mt-2 px-1 text-xs font-semibold {{ $state === 'todo' ? 'text-slate-500' : 'text-slate-200' }}">{{ $s->label() }}</span>
+                        <span class="mt-2 px-1 text-[11px] font-semibold leading-tight break-words {{ $state === 'todo' ? 'text-slate-500' : 'text-slate-200' }}">{{ $s->shortLabel() }}</span>
                         <span class="sr-only">— {{ $state === 'done' ? 'selesai' : ($state === 'current' ? 'tahap saat ini' : 'belum') }}</span>
                     </li>
                 @endforeach
@@ -77,70 +78,75 @@
                 @if ($status === OrderStatus::MenungguKonfirmasi)
                     <section id="konfirmasi" class="rounded-2xl border border-amber-400/50 bg-slate-900/60 p-5 sm:p-6" aria-labelledby="judul-konfirmasi">
                         <h2 id="judul-konfirmasi" class="text-lg font-bold text-white">Konfirmasi Pesanan</h2>
-                        <p class="mt-1 text-sm text-slate-400">Periksa rincian produk, harga, ongkos kirim, dan alamat di samping. Jika sudah sesuai, setujui penawaran ini.</p>
+                        <p class="mt-1 text-sm text-slate-400">Periksa ringkasan pesanan di samping — produk, spesifikasi, jumlah, harga, dan ketentuan yang disepakati. Jika sudah sesuai, konfirmasi pesanan.</p>
 
                         <form method="POST" action="{{ route('member.orders.confirm', $order) }}" class="mt-5 space-y-4">
                             @csrf
                             <label class="flex items-start gap-3 text-sm text-slate-300">
                                 <input type="checkbox" name="agree" value="1" required class="mt-0.5 h-4 w-4 shrink-0 accent-red-600">
-                                <span>Saya menyetujui pesanan senilai <strong class="text-white">{{ Order::rupiah($order->total) }}</strong> beserta ketentuannya, dan akan membayar paling lambat <strong class="text-white">{{ $order->payment_due_date?->translatedFormat('d F Y') }}</strong>.</span>
+                                <span>Saya menyetujui pesanan senilai <strong class="text-white">{{ Order::rupiah($order->total) }}</strong> beserta produk, spesifikasi, jumlah, dan ketentuan yang tercantum.</span>
                             </label>
                             @error('agree') <p class="text-sm text-red-400">{{ $message }}</p> @enderror
                             <button type="submit" class="btn btn-primary w-full sm:w-auto">Konfirmasi Pesanan</button>
                         </form>
 
-                        <details class="mt-6 border-t border-slate-800 pt-4" @if ($errors->has('cancel_reason')) open @endif>
-                            <summary class="cursor-pointer text-sm font-semibold text-slate-400 hover:text-red-400">Tidak sesuai? Tolak penawaran ini</summary>
-                            <form method="POST" action="{{ route('member.orders.cancel', $order) }}" class="mt-4 space-y-3"
-                                  onsubmit="return confirm('Batalkan pesanan {{ $order->order_number }}? Tindakan ini tidak bisa dibatalkan.');">
-                                @csrf
-                                <label for="cancel_reason" class="label">Alasan penolakan <span class="text-red-400">*</span></label>
-                                <textarea id="cancel_reason" name="cancel_reason" rows="3" maxlength="1000" required class="field"
-                                          placeholder="Contoh: harga di atas anggaran, mohon penawaran ulang untuk 500 pcs.">{{ old('cancel_reason') }}</textarea>
-                                @error('cancel_reason') <p class="text-sm text-red-400">{{ $message }}</p> @enderror
-                                <button type="submit" class="btn btn-secondary btn-sm">Tolak &amp; Batalkan Pesanan</button>
-                            </form>
-                        </details>
+                        <p class="mt-6 border-t border-slate-800 pt-4 text-sm text-slate-400">
+                            Ada yang tidak sesuai? <a href="https://wa.me/{{ $companyProfile->whatsappNumber() }}?text={{ rawurlencode('Halo Tim Marketing PT Duta Mitra Luhur, saya ingin membahas pesanan '.$order->order_number.'.') }}" target="_blank" rel="noopener noreferrer" class="font-bold text-emerald-300 hover:underline">Hubungi Tim Marketing via WhatsApp</a> sebelum mengonfirmasi.
+                        </p>
                     </section>
                 @endif
 
-                {{-- UC-09: Informasi Pembayaran & Unggah Bukti --}}
-                @if (in_array($status, [OrderStatus::MenungguPembayaran, OrderStatus::VerifikasiPembayaran], true) || $order->payment_proof_path)
-                    <section id="pembayaran" class="rounded-2xl border {{ $status === OrderStatus::MenungguPembayaran ? 'border-amber-400/50' : 'border-slate-800' }} bg-slate-900/60 p-5 sm:p-6" aria-labelledby="judul-pembayaran">
-                        <h2 id="judul-pembayaran" class="text-lg font-bold text-white">Pembayaran</h2>
+                {{-- Menunggu tagihan --}}
+                @if ($status === OrderStatus::Terkonfirmasi)
+                    <section class="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
+                        <h2 class="text-lg font-bold text-white">Menunggu tagihan pembayaran</h2>
+                        <p class="mt-1 text-sm text-slate-400">Terima kasih, pesanan sudah Anda konfirmasi {{ $order->confirmed_at?->translatedFormat('d M Y H:i') }}. Tim Marketing akan mencatat ketentuan pemenuhan dan menerbitkan tagihan; Anda akan menerima notifikasi.</p>
+                    </section>
+                @endif
 
-                        @if ($status === OrderStatus::MenungguPembayaran)
-                            @if ($order->payment_rejection_note)
-                                <div class="mt-4 rounded-xl border border-red-400/40 bg-red-400/10 px-4 py-3 text-sm text-red-300" role="alert">
-                                    <p class="font-bold">Bukti pembayaran sebelumnya ditolak</p>
-                                    <p class="mt-1">{{ $order->payment_rejection_note }}</p>
-                                </div>
-                            @endif
+                {{-- UC-09: Informasi Pembayaran & Unggah Bukti (FR-11) --}}
+                @if ($order->invoice_issued_at)
+                    <section id="pembayaran" class="rounded-2xl border {{ $order->canUploadPayment() ? 'border-amber-400/50' : 'border-slate-800' }} bg-slate-900/60 p-5 sm:p-6" aria-labelledby="judul-pembayaran">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h2 id="judul-pembayaran" class="text-lg font-bold text-white">Informasi Pembayaran</h2>
+                            <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ring-1 ring-inset {{ $order->payment_status->publicBadgeClasses() }}">{{ $order->payment_status->label() }}</span>
+                        </div>
 
-                            <dl class="mt-4 divide-y divide-slate-800 rounded-xl border border-slate-800 text-sm">
-                                <div class="flex justify-between gap-4 px-4 py-3"><dt class="text-slate-400">Bank tujuan</dt><dd class="text-right font-semibold text-white">{{ $payment['bank_name'] }}</dd></div>
-                                <div class="flex items-center justify-between gap-4 px-4 py-3"><dt class="text-slate-400">Nomor rekening</dt>
-                                    <dd class="flex items-center gap-2 text-right">
-                                        <span class="font-mono text-base font-black text-white">{{ $payment['account_number'] }}</span>
-                                        <button type="button" class="rounded-md border border-slate-700 px-2 py-1 text-xs font-semibold text-slate-300 hover:text-white" data-copy="{{ preg_replace('/\D/', '', $payment['account_number']) }}">Salin</button>
-                                    </dd>
-                                </div>
-                                <div class="flex justify-between gap-4 px-4 py-3"><dt class="text-slate-400">Atas nama</dt><dd class="text-right font-semibold text-white">{{ $payment['account_holder'] }}</dd></div>
-                                <div class="flex items-center justify-between gap-4 px-4 py-3"><dt class="text-slate-400">Jumlah transfer</dt>
-                                    <dd class="flex items-center gap-2 text-right">
-                                        <span class="text-base font-black text-white">{{ Order::rupiah($order->total) }}</span>
-                                        <button type="button" class="rounded-md border border-slate-700 px-2 py-1 text-xs font-semibold text-slate-300 hover:text-white" data-copy="{{ $order->total }}">Salin</button>
-                                    </dd>
-                                </div>
-                                <div class="flex justify-between gap-4 px-4 py-3"><dt class="text-slate-400">Batas pembayaran</dt>
-                                    <dd class="text-right font-semibold {{ $order->isPaymentOverdue() ? 'text-red-300' : 'text-white' }}">
-                                        {{ $order->payment_due_date?->translatedFormat('l, d F Y') ?? '—' }}
-                                        @if ($order->isPaymentOverdue())<span class="block text-xs">Sudah lewat — segera hubungi Tim Marketing</span>@endif
-                                    </dd>
-                                </div>
-                            </dl>
-                            <p class="mt-2 text-xs text-slate-500">Cantumkan nomor <span class="font-mono">{{ $order->order_number }}</span> pada berita transfer.@if ($payment['is_example']) (Rekening contoh untuk versi demo.)@endif</p>
+                        @if ($order->payment_status === PaymentStatus::Ditolak)
+                            <div class="mt-4 rounded-xl border border-red-400/40 bg-red-400/10 px-4 py-3 text-sm text-red-300" role="alert">
+                                <p class="font-bold">Bukti pembayaran sebelumnya ditolak</p>
+                                <p class="mt-1">{{ $order->payment_rejection_note }}</p>
+                            </div>
+                        @endif
 
+                        <dl class="mt-4 divide-y divide-slate-800 rounded-xl border border-slate-800 text-sm">
+                            <div class="flex items-center justify-between gap-4 px-4 py-3"><dt class="text-slate-400">Nominal tagihan</dt>
+                                <dd class="flex items-center gap-2 text-right">
+                                    <span class="text-base font-black text-white">{{ Order::rupiah($order->total) }}</span>
+                                    @if ($order->canUploadPayment())<button type="button" class="rounded-md border border-slate-700 px-2 py-1 text-xs font-semibold text-slate-300 hover:text-white" data-copy="{{ $order->total }}">Salin</button>@endif
+                                </dd>
+                            </div>
+                            <div class="flex justify-between gap-4 px-4 py-3"><dt class="text-slate-400">Batas pembayaran</dt>
+                                <dd class="text-right font-semibold {{ $order->isPaymentOverdue() ? 'text-red-300' : 'text-white' }}">
+                                    {{ $order->payment_due_date?->translatedFormat('l, d F Y') ?? '—' }}
+                                    @if ($order->isPaymentOverdue())<span class="block text-xs">Sudah lewat — segera hubungi Tim Marketing</span>@endif
+                                </dd>
+                            </div>
+                            <div class="flex justify-between gap-4 px-4 py-3"><dt class="text-slate-400">Bank tujuan</dt><dd class="text-right font-semibold text-white">{{ $payment['bank_name'] }}</dd></div>
+                            <div class="flex items-center justify-between gap-4 px-4 py-3"><dt class="text-slate-400">Nomor rekening</dt>
+                                <dd class="flex items-center gap-2 text-right">
+                                    <span class="font-mono text-base font-black text-white">{{ $payment['account_number'] }}</span>
+                                    <button type="button" class="rounded-md border border-slate-700 px-2 py-1 text-xs font-semibold text-slate-300 hover:text-white" data-copy="{{ preg_replace('/\D/', '', $payment['account_number']) }}">Salin</button>
+                                </dd>
+                            </div>
+                            <div class="flex justify-between gap-4 px-4 py-3"><dt class="text-slate-400">Atas nama</dt><dd class="text-right font-semibold text-white">{{ $payment['account_holder'] }}</dd></div>
+                        </dl>
+                        @if ($order->payment_terms)
+                            <p class="mt-3 text-sm text-slate-300"><span class="font-semibold text-white">Ketentuan pembayaran:</span> {{ $order->payment_terms }}</p>
+                        @endif
+                        <p class="mt-2 text-xs text-slate-500">Cantumkan nomor <span class="font-mono">{{ $order->order_number }}</span> pada berita transfer.@if ($payment['is_example']) (Rekening contoh untuk versi demo.)@endif</p>
+
+                        @if ($order->canUploadPayment())
                             <form method="POST" action="{{ route('member.orders.payment', $order) }}" enctype="multipart/form-data" class="mt-6 space-y-4 border-t border-slate-800 pt-6">
                                 @csrf
                                 <h3 class="font-bold text-white">Unggah bukti pembayaran</h3>
@@ -168,9 +174,9 @@
                                 </div>
                                 <button type="submit" class="btn btn-primary w-full sm:w-auto">Kirim Bukti Pembayaran</button>
                             </form>
-                        @else
-                            <dl class="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-                                <div><dt class="text-slate-400">Diunggah</dt><dd class="font-semibold text-white">{{ $order->payment_uploaded_at?->translatedFormat('d M Y H:i') }}</dd></div>
+                        @elseif ($order->payment_proof_path)
+                            <dl class="mt-5 grid gap-x-6 gap-y-3 border-t border-slate-800 pt-5 text-sm sm:grid-cols-2">
+                                <div><dt class="text-slate-400">Bukti diunggah</dt><dd class="font-semibold text-white">{{ $order->payment_uploaded_at?->translatedFormat('d M Y H:i') }}</dd></div>
                                 <div><dt class="text-slate-400">Pengirim</dt><dd class="font-semibold text-white">{{ $order->payment_sender_name }} · {{ $order->payment_transfer_date?->translatedFormat('d M Y') }}</dd></div>
                                 <div class="sm:col-span-2"><dt class="text-slate-400">Status verifikasi</dt>
                                     <dd class="font-semibold {{ $order->payment_verified_at ? 'text-emerald-300' : 'text-amber-300' }}">
@@ -188,22 +194,22 @@
                     <section class="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6" aria-labelledby="judul-kirim">
                         <h2 id="judul-kirim" class="text-lg font-bold text-white">Pengiriman</h2>
                         <dl class="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-                            <div><dt class="text-slate-400">Ekspedisi</dt><dd class="font-semibold text-white">{{ $order->courier }}</dd></div>
-                            <div><dt class="text-slate-400">No. resi</dt><dd class="font-mono font-semibold text-white">{{ $order->tracking_number ?: '—' }}</dd></div>
-                            <div><dt class="text-slate-400">Dikirim</dt><dd class="font-semibold text-white">{{ $order->shipped_at->translatedFormat('d M Y H:i') }}</dd></div>
+                            <div><dt class="text-slate-400">Armada / ekspedisi</dt><dd class="font-semibold text-white">{{ $order->courier }}</dd></div>
+                            <div><dt class="text-slate-400">No. surat jalan</dt><dd class="font-mono font-semibold text-white">{{ $order->tracking_number ?: '—' }}</dd></div>
+                            <div><dt class="text-slate-400">Tanggal kirim</dt><dd class="font-semibold text-white">{{ $order->shipped_at->translatedFormat('d M Y H:i') }}</dd></div>
                             <div><dt class="text-slate-400">Alamat</dt><dd class="text-slate-200">{{ $order->shipping_address }}</dd></div>
                         </dl>
                     </section>
                 @endif
 
                 {{-- UC-11: Proof of Delivery --}}
-                @if ($status === OrderStatus::Selesai)
+                @if ($order->pod_receiver_name)
                     <section id="proof-of-delivery" class="rounded-2xl border border-emerald-400/40 bg-slate-900/60 p-5 sm:p-6" aria-labelledby="judul-pod">
                         <h2 id="judul-pod" class="text-lg font-bold text-white">Proof of Delivery</h2>
                         <p class="mt-1 text-sm text-slate-400">Bukti bahwa barang telah diterima di lokasi Anda.</p>
                         <dl class="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                             <div><dt class="text-slate-400">Diterima oleh</dt><dd class="font-semibold text-white">{{ $order->pod_receiver_name }}</dd></div>
-                            <div><dt class="text-slate-400">Waktu diterima</dt><dd class="font-semibold text-white">{{ $order->delivered_at?->translatedFormat('l, d F Y · H:i') }}</dd></div>
+                            <div><dt class="text-slate-400">Tanggal penerimaan</dt><dd class="font-semibold text-white">{{ $order->delivered_at?->translatedFormat('l, d F Y · H:i') }}</dd></div>
                             @if ($order->pod_notes)
                                 <div class="sm:col-span-2"><dt class="text-slate-400">Catatan</dt><dd class="text-slate-200">{{ $order->pod_notes }}</dd></div>
                             @endif
@@ -265,9 +271,16 @@
                         <h3 class="mt-6 text-xs font-bold uppercase tracking-wider text-slate-500">Alamat pengiriman</h3>
                         <p class="mt-1 whitespace-pre-line text-sm text-slate-300">{{ $order->shipping_address }}</p>
                     @endif
+                    @if ($order->is_indent)
+                        <p class="mt-6 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-sm text-amber-300"><strong>Pesanan indent</strong> — bahan menyusul{{ $order->indent_estimate ? ", estimasi ".$order->indent_estimate : "" }}.</p>
+                    @endif
                     @if ($order->terms)
-                        <h3 class="mt-6 text-xs font-bold uppercase tracking-wider text-slate-500">Ketentuan dari Tim Marketing</h3>
+                        <h3 class="mt-6 text-xs font-bold uppercase tracking-wider text-slate-500">Ketentuan yang disepakati</h3>
                         <p class="mt-1 whitespace-pre-line text-sm text-slate-300">{{ $order->terms }}</p>
+                    @endif
+                    @if ($order->fulfillment_terms)
+                        <h3 class="mt-6 text-xs font-bold uppercase tracking-wider text-slate-500">Ketentuan pemenuhan</h3>
+                        <p class="mt-1 whitespace-pre-line text-sm text-slate-300">{{ $order->fulfillment_terms }}</p>
                     @endif
                 </section>
             </aside>

@@ -1,104 +1,4 @@
-import * as store from './order-store';
-import { toast } from './toast';
 import { t } from './i18n';
-
-const labelAdd = () => t('+ Tambah ke Daftar Pesanan');
-const labelAdded = () => t('✓ Ditambahkan');
-
-function orderListUrl() {
-    return document.body.dataset.orderListUrl || '/daftar-permintaan';
-}
-
-/* ---------- Badge jumlah item di navigasi ---------- */
-function refreshBadges() {
-    const total = store.count();
-    document.querySelectorAll('[data-order-count]').forEach((el) => {
-        el.textContent = String(total);
-        el.closest('a')?.setAttribute('aria-label', t('Daftar Permintaan, :count produk', { count: total }));
-    });
-}
-
-/* ---------- Tombol "+ Tambah ke Daftar Pesanan" ---------- */
-function productOf(button) {
-    try {
-        return JSON.parse(button.dataset.product);
-    } catch {
-        return null;
-    }
-}
-
-function refreshAddButtons() {
-    document.querySelectorAll('[data-add-to-order]').forEach((button) => {
-        const product = productOf(button);
-        if (!product) return;
-        const added = Boolean(store.findByProduct(product.id));
-        button.dataset.added = String(added);
-        button.setAttribute('aria-pressed', String(added));
-        const label = button.querySelector('[data-label]') || button;
-        label.textContent = added ? (button.dataset.labelAdded || labelAdded()) : (button.dataset.labelAdd || labelAdd());
-    });
-}
-
-function readOptions(button) {
-    const qtyInput = button.dataset.quantityInput ? document.querySelector(button.dataset.quantityInput) : null;
-    const sizeInput = button.dataset.sizeInput ? document.querySelector(button.dataset.sizeInput) : null;
-    const quantity = Math.max(1, parseInt(qtyInput?.value, 10) || 1);
-    if (qtyInput) qtyInput.value = String(quantity); // jumlah minimal 1 (error prevention)
-    return { quantity, size: sizeInput?.value || '' };
-}
-
-function handleAdd(button) {
-    const product = productOf(button);
-    if (!product) return;
-
-    const options = readOptions(button);
-    const goToList = button.dataset.then === 'go';
-    const existing = store.findByProduct(product.id);
-
-    if (existing) {
-        if (button.dataset.quantityInput) {
-            store.updateItem(existing.uid, { quantity: options.quantity, ...(options.size ? { size: options.size } : {}) });
-        }
-        if (goToList) {
-            window.location.href = orderListUrl();
-            return;
-        }
-        toast(
-            button.dataset.quantityInput
-                ? t('Jumlah :name diperbarui di Daftar Permintaan.', { name: product.name })
-                : t(':name sudah ada di Daftar Permintaan.', { name: product.name }),
-            { actions: [{ label: t('Lihat daftar'), href: orderListUrl() }] },
-        );
-        return;
-    }
-
-    const item = store.addProduct(product, options);
-    if (goToList) {
-        window.location.href = orderListUrl();
-        return;
-    }
-
-    toast(t(':name ditambahkan ke Daftar Pesanan.', { name: product.name }), {
-        actions: [
-            {
-                label: t('Urungkan'),
-                onClick: () => {
-                    store.removeItem(item.uid);
-                    toast(t('Penambahan dibatalkan.'), { duration: 3000 });
-                },
-            },
-            { label: t('Lihat daftar'), href: orderListUrl() },
-        ],
-    });
-}
-
-document.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-add-to-order]');
-    if (button) {
-        event.preventDefault();
-        handleAdd(button);
-    }
-});
 
 /* ---------- Menu seluler ---------- */
 function initMobileMenu() {
@@ -179,14 +79,7 @@ function initAutoSubmit() {
     });
 }
 
-window.addEventListener('orderlist:change', () => {
-    refreshBadges();
-    refreshAddButtons();
-});
-
 document.addEventListener('DOMContentLoaded', () => {
-    refreshBadges();
-    refreshAddButtons();
     initMobileMenu();
     initThemeChoice();
     initDropdowns();

@@ -30,43 +30,39 @@ class CompanyWebsiteTest extends TestCase
         $response->assertSee('15+ Thn');
 
         $this->get(route('about'))->assertOk()->assertSee('PT Duta Mitra Luhur');
-        $this->get(route('contact'))->assertOk()->assertSee('Hubungi Kami')->assertDontSee('<form', false);
+        $this->get(route('contact'))->assertOk()->assertSee('Hubungi PT Duta Mitra Luhur')->assertSee('Buka Formulir Inquiry Online Resmi');
         $this->get(route('member.portal'))->assertOk()->assertSee('Member Portal');
     }
 
-    /** Navigasi utama sesuai revisi: Beranda, Katalog, Profil, Kontak, Daftar Permintaan, Member Portal. */
-    public function test_main_navigation_has_revised_items(): void
+    /** Navigasi utama sesuai laporan: Beranda, Katalog, Spesifikasi Teknis, Profil, Kontak & Penawaran + CTA Tanya Ketersediaan. */
+    public function test_main_navigation_matches_report(): void
     {
         $response = $this->get('/');
-        $response->assertSeeInOrder(['Beranda', 'Katalog Produk', 'Profil Perusahaan', 'Kontak']);
-        $response->assertSee('Daftar Permintaan');
-        $response->assertSee('data-order-count', false);
+        $response->assertSeeInOrder(['Beranda', 'Katalog Produk', 'Spesifikasi Teknis', 'Profil Perusahaan', 'Kontak &amp; Penawaran'], false);
+        $response->assertSee(route('inquiry.create'), false);
         $response->assertSee('Member Portal');
-        $response->assertDontSee('Spesifikasi Teknis');
+        $response->assertDontSee('Daftar Permintaan');
     }
 
-    /** Beranda hanya punya satu CTA utama (ke katalog); wording lama RFQ/Tanya Stok hilang. */
-    public function test_home_has_single_primary_cta_and_no_legacy_wording(): void
+    /** FR-01 - Beranda: CTA Tanya Ketersediaan (Tanya Stok/RFQ) dan Hubungi Kami. */
+    public function test_home_has_inquiry_and_contact_cta(): void
     {
-        $response = $this->get('/');
-        $response->assertSee('Jelajahi Katalog Lengkap');
-        $response->assertSee('+ Tambah ke Daftar Pesanan');
-
-        foreach (['Tanya Ketersediaan', 'Tanya Stok', 'RFQ', 'Formulir Inquiry', 'Konsultasikan Formula Kompon'] as $legacy) {
-            $response->assertDontSee($legacy);
-        }
+        $this->get('/')->assertOk()
+            ->assertSee('Jelajahi Katalog Lengkap')
+            ->assertSee('Tanya Stok / RFQ')
+            ->assertSee('Hubungi Kami')
+            ->assertSee('Tanya Ketersediaan');
     }
 
-    /** PBI 05 - Katalog + panduan material, dan detail produk */
-    public function test_guest_can_view_catalog_with_material_guide_and_detail(): void
+    /** FR-03, FR-04 - Katalog (termasuk SIR & bahan baku) dan detail produk dengan tombol Tanya Ketersediaan */
+    public function test_guest_can_view_catalog_and_detail_with_inquiry_button(): void
     {
         $response = $this->get('/katalog');
         $response->assertOk();
         $response->assertSee('Katalog Produk Karet Industri');
-        $response->assertSee('id="panduan-material"', false);
-        $response->assertSee('NBR (Nitrile)');
-        $response->assertSee('+ Tambah ke Daftar Pesanan');
-        $response->assertDontSee('Tanya Ketersediaan');
+        $response->assertSee('Standard Indonesian Rubber (SIR)');
+        $response->assertSee('Bahan Baku &amp; Kimia Karet', false);
+        $response->assertSee('Tanya Ketersediaan');
 
         $product = Product::first();
         $detail = $this->get('/katalog/'.$product->slug);
@@ -74,8 +70,16 @@ class CompanyWebsiteTest extends TestCase
         $detail->assertSee($product->name);
         $detail->assertSee('Spesifikasi teknis');
         $detail->assertSee('Ukuran & varian tersedia');
-        $detail->assertSee('+ Tambah ke Daftar Pesanan');
-        $detail->assertSee('Ajukan Pemesanan Sekarang');
+        $detail->assertSee('action="'.route('inquiry.create').'"', false);
+    }
+
+    /** Halaman Spesifikasi Teknis: tabel perbandingan polimer + konsultasi formula kompon (RFQ). */
+    public function test_technical_specs_page(): void
+    {
+        $this->get(route('specs'))->assertOk()
+            ->assertSee('Matriks Perbandingan Karakteristik Polimer')
+            ->assertSee('NBR (Nitrile)')
+            ->assertSee('Konsultasikan Formula Kompon (RFQ)');
     }
 
     /** PBI 06 - Pencarian, kategori, dan filter material yang bisa dikombinasikan */
@@ -107,24 +111,12 @@ class CompanyWebsiteTest extends TestCase
             ->assertDontSee('Industrial Heavy-Duty Rubber Seals');
     }
 
-    /** Halaman yang digabung/dihapus diarahkan ke penggantinya — tidak ada tautan mati. */
-    public function test_removed_pages_redirect_to_their_replacements(): void
+    /** Tautan lama tetap berfungsi. */
+    public function test_legacy_links_redirect(): void
     {
-        $this->get('/spesifikasi-teknis')->assertStatus(301)->assertRedirect('/katalog#panduan-material');
-        $this->get('/tanya-ketersediaan')->assertStatus(301)->assertRedirect('/daftar-permintaan');
-        $this->get('/tanya-ketersediaan?product_id=1')->assertStatus(301);
-        $this->get('/penawaran')->assertStatus(301)->assertRedirect('/daftar-permintaan');
+        $this->get('/daftar-permintaan')->assertStatus(301)->assertRedirect('/tanya-ketersediaan');
+        $this->get('/penawaran')->assertStatus(301)->assertRedirect('/tanya-ketersediaan');
         $this->get('/tentang-pabrik')->assertStatus(301)->assertRedirect('/profil-perusahaan');
-        $this->get('/inquiry/sukses/INQ-1')->assertStatus(301)->assertRedirect(route('order-list.sent', 'INQ-1'));
-    }
-
-    public function test_order_list_page_renders_without_login(): void
-    {
-        $this->get(route('order-list.index'))
-            ->assertOk()
-            ->assertSee('Daftar Permintaan')
-            ->assertSee('Kirim Permintaan via WhatsApp')
-            ->assertSee('Lewati &amp; Kirim', false)
-            ->assertSee('+ Tambah produk custom');
+        $this->get('/inquiry/sukses/INQ-1')->assertStatus(301)->assertRedirect(route('inquiry.sent', 'INQ-1'));
     }
 }

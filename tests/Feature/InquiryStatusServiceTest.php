@@ -20,10 +20,11 @@ class InquiryStatusServiceTest extends TestCase
         $valid = [
             'Inquiry Baru' => ['Menunggu Verifikasi Gudang'],
             'Menunggu Verifikasi Gudang' => ['Tersedia', 'Tersedia Sebagian', 'Tidak Tersedia'],
-            'Tersedia' => ['Ditindaklanjuti'],
-            'Tersedia Sebagian' => ['Ditindaklanjuti'],
-            'Tidak Tersedia' => ['Ditindaklanjuti'],
-            'Ditindaklanjuti' => [],
+            'Tersedia' => ['Ditindaklanjuti', 'Dikonversi'],
+            'Tersedia Sebagian' => ['Ditindaklanjuti', 'Dikonversi'],
+            'Tidak Tersedia' => ['Ditindaklanjuti', 'Dikonversi'],
+            'Ditindaklanjuti' => ['Dikonversi'],
+            'Dikonversi' => [],
         ];
 
         foreach (InquiryStatus::cases() as $from) {

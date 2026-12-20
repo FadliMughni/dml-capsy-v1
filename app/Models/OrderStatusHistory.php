@@ -11,11 +11,12 @@ class OrderStatusHistory extends Model
 {
     public const UPDATED_AT = null;
 
-    protected $fillable = ['order_id', 'status', 'note', 'user_id', 'created_at'];
+    protected $fillable = ['order_id', 'from_status', 'status', 'note', 'user_id', 'created_at'];
 
     protected function casts(): array
     {
         return [
+            'from_status' => OrderStatus::class,
             'status' => OrderStatus::class,
             'created_at' => 'datetime',
         ];

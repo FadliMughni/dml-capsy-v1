@@ -5,18 +5,18 @@ namespace App\Services;
 use App\Enums\InquiryStatus;
 use App\Exceptions\InvalidStatusTransitionException;
 use App\Models\Inquiry;
+use App\Models\InquiryStatusHistory;
 use App\Models\User;
 
 /**
- * SATU-SATUNYA tempat perubahan status inquiry.
- * Sprint 3: tambahkan pencatatan riwayat status (inquiry_status_histories) di method transition().
+ * SATU-SATUNYA tempat perubahan status inquiry; setiap perubahan dicatat di inquiry_status_histories (FR-32).
  */
 class InquiryStatusService
 {
     /**
      * @throws InvalidStatusTransitionException
      */
-    public function transition(Inquiry $inquiry, InquiryStatus $to, User $actor): Inquiry
+    public function transition(Inquiry $inquiry, InquiryStatus $to, User $actor, ?string $note = null): Inquiry
     {
         $from = $inquiry->status;
 
@@ -30,6 +30,9 @@ class InquiryStatusService
 
         $inquiry->status = $to;
         $inquiry->save();
+
+        // FR-32: catat status sebelum & sesudah, waktu, dan pengguna.
+        InquiryStatusHistory::record($inquiry, $from, $to, $actor, $note);
 
         return $inquiry;
     }

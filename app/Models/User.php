@@ -27,6 +27,11 @@ class User extends Authenticatable
         'phone',
     ];
 
+    /** Akun baru selalu aktif; Marketing dapat menonaktifkan akun member (FR-25). */
+    protected $attributes = [
+        'is_active' => true,
+    ];
+
     /**
      * @var list<string>
      */
@@ -43,6 +48,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_active' => 'boolean',
         ];
     }
 

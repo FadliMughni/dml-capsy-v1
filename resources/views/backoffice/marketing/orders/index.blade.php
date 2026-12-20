@@ -5,12 +5,21 @@
 @use('App\Models\Order')
 
 @section('content')
-@if ($needsAction)
-    <a href="{{ route('backoffice.marketing.orders.index', ['status' => 'Verifikasi Pembayaran']) }}"
-       class="mb-5 flex items-center justify-between gap-3 rounded-xl border border-orange-300 bg-orange-50 px-4 py-3 text-sm text-orange-900 hover:bg-orange-100">
-        <span><strong>{{ $needsAction }} bukti pembayaran</strong> menunggu verifikasi.</span>
-        <span class="font-semibold">Lihat &rarr;</span>
-    </a>
+@php
+    $alerts = array_filter([
+    [$toInvoice, 'pesanan terkonfirmasi menunggu tagihan', ['status' => 'Pesanan Terkonfirmasi'], 'border-cyan-300 bg-cyan-50 text-cyan-900 hover:bg-cyan-100'],
+    [$paymentToVerify, 'bukti pembayaran menunggu verifikasi', ['pembayaran' => 'Menunggu Verifikasi'], 'border-orange-300 bg-orange-50 text-orange-900 hover:bg-orange-100'],
+    [$readyToShip, 'pesanan siap dikirim dari Gudang', ['status' => 'Siap Dikirim'], 'border-violet-300 bg-violet-50 text-violet-900 hover:bg-violet-100'],
+], fn ($a) => $a[0] > 0);
+@endphp
+@if ($alerts)
+    <div class="mb-5 grid gap-3 md:grid-cols-3">
+        @foreach ($alerts as [$count, $label, $query, $classes])
+            <a href="{{ route('backoffice.marketing.orders.index', $query) }}" class="flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm {{ $classes }}">
+                <span><strong>{{ $count }}</strong> {{ $label }}</span><span class="font-semibold">&rarr;</span>
+            </a>
+        @endforeach
+    </div>
 @endif
 
 <form method="GET" action="{{ route('backoffice.marketing.orders.index') }}" class="bg-white rounded-xl border border-slate-200 p-4 mb-5 grid gap-3 sm:grid-cols-[1fr_16rem_auto] items-end" role="search">
@@ -39,7 +48,7 @@
 <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
     <div class="px-5 py-3 border-b border-slate-200 text-sm text-slate-700">
         Menampilkan {{ $orders->firstItem() ?? 0 }}–{{ $orders->lastItem() ?? 0 }} dari {{ $orders->total() }} pesanan.
-        <span class="text-slate-600">Pesanan baru dibuat dari halaman detail inquiry (tombol “Buat Pesanan”).</span>
+        <span class="text-slate-600">Pesanan baru dibuat dengan mengonversi inquiry (tombol “Konversi menjadi Pesanan” di detail inquiry).</span>
     </div>
     <div class="overflow-x-auto">
         <table class="min-w-full text-sm">
@@ -65,7 +74,8 @@
                         </td>
                         <td class="px-4 py-3">{{ $order->itemsSummary() }}</td>
                         <td class="px-4 py-3 text-right whitespace-nowrap font-semibold">{{ Order::rupiah($order->total) }}</td>
-                        <td class="px-4 py-3">@include('backoffice.partials.status-badge', ['status' => $order->status])</td>
+                        <td class="px-4 py-3">@include('backoffice.partials.status-badge', ['status' => $order->status])
+                            <span class="mt-1 block text-xs text-slate-600">Bayar: {{ $order->payment_status->label() }}{{ $order->is_indent ? " · Indent" : "" }}</span></td>
                         <td class="px-4 py-3 text-right">
                             <a href="{{ route('backoffice.marketing.orders.show', $order) }}" class="font-semibold text-red-700 hover:underline whitespace-nowrap">Detail<span class="sr-only"> {{ $order->order_number }}</span></a>
                         </td>

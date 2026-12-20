@@ -38,6 +38,14 @@ class AuthController extends Controller
                 ->onlyInput('email');
         }
 
+        if (! $request->user()->is_active) {
+            $this->logout($request);
+
+            return redirect()->route('member.portal')
+                ->withErrors(['email' => 'Akun member ini sedang dinonaktifkan. Silakan hubungi Tim Marketing.'])
+                ->onlyInput('email');
+        }
+
         $request->session()->regenerate();
 
         return redirect()->intended(route('member.orders.index'))

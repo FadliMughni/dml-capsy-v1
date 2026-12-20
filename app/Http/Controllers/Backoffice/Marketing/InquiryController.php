@@ -49,6 +49,7 @@ class InquiryController extends Controller
             'followUps.user:id,name',
             'order:id,inquiry_id,order_number,status,total',
             'member:id,name,email',
+            'statusHistories.user:id,name',
         ]);
 
         return view('backoffice.marketing.inquiries.show', [

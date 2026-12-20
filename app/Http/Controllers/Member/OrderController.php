@@ -26,6 +26,7 @@ class OrderController extends Controller
         $member = $request->user();
 
         $orders = $member->orders()->active()->with('items')->latest()->get();
+        $member->load('unreadNotifications');
 
         $pendingInquiries = $member->inquiries()
             ->whereDoesntHave('order')
@@ -75,6 +76,7 @@ class OrderController extends Controller
         return view('member.orders.show', [
             'order' => $order,
             'payment' => config('dml.payment'),
+            'companyProfile' => \App\Models\CompanyProfile::current(),
         ]);
     }
 
@@ -86,22 +88,8 @@ class OrderController extends Controller
 
         $this->orders->confirm($order, $request->user());
 
-        return redirect()->route('member.orders.show', $order)->withFragment('pembayaran')
-            ->with('success', 'Pesanan dikonfirmasi. Silakan lakukan pembayaran lalu unggah buktinya.');
-    }
-
-    /** UC-08 (alternatif) — tolak penawaran. */
-    public function cancel(Request $request, Order $order): RedirectResponse
-    {
-        $this->ensureOwner($request, $order);
-        $data = $request->validate(
-            ['cancel_reason' => ['required', 'string', 'max:1000']],
-            ['cancel_reason.required' => 'Tuliskan alasan pembatalan agar Tim Marketing dapat menindaklanjuti.'],
-        );
-
-        $this->orders->cancel($order, $request->user(), trim($data['cancel_reason']));
-
-        return redirect()->route('member.orders.show', $order)->with('success', 'Pesanan dibatalkan.');
+        return redirect()->route('member.orders.show', $order)
+            ->with('success', 'Pesanan dikonfirmasi. Tim Marketing akan menetapkan ketentuan pemenuhan dan menerbitkan tagihan pembayaran.');
     }
 
     /** UC-09 — unggah bukti pembayaran. */
@@ -126,6 +114,32 @@ class OrderController extends Controller
 
         return redirect()->route('member.orders.show', $order)
             ->with('success', 'Bukti pembayaran terkirim. Tim Marketing akan memverifikasinya (biasanya kurang dari 1 hari kerja).');
+    }
+
+    /** FR-31 — notifikasi perubahan status pesanan untuk member. */
+    public function notifications(Request $request): View
+    {
+        $notifications = $request->user()->notifications()->paginate(15);
+
+        return view('member.notifications', compact('notifications'));
+    }
+
+    public function readNotification(Request $request, string $id): RedirectResponse
+    {
+        $notification = $request->user()->notifications()->findOrFail($id);
+        $notification->markAsRead();
+        $url = $notification->data['url'] ?? null;
+
+        return is_string($url) && str_starts_with($url, url('/member'))
+            ? redirect()->to($url)
+            : redirect()->route('member.notifications');
+    }
+
+    public function readAllNotifications(Request $request): RedirectResponse
+    {
+        $request->user()->unreadNotifications()->update(['read_at' => now()]);
+
+        return back()->with('success', 'Semua notifikasi ditandai sudah dibaca.');
     }
 
     /** Lihat bukti bayar / foto Proof of Delivery milik sendiri. */
