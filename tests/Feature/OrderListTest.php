@@ -112,7 +112,8 @@ class OrderListTest extends TestCase
         $this->postJson(route('order-list.store'), ['email' => 'bukan-email', 'items' => [['product_id' => $product->id, 'quantity' => 1]]])
             ->assertUnprocessable()->assertJsonValidationErrors('email');
 
-        $this->assertSame(0, Inquiry::where('inquiry_number', 'like', 'LOI-%')->count());
+        // LOI-DEMO-* = data demo Member Portal dari OrderSeeder.
+        $this->assertSame(0, Inquiry::where('inquiry_number', 'like', 'LOI-%')->where('inquiry_number', 'not like', 'LOI-DEMO-%')->count());
     }
 
     public function test_marketing_sees_loi_items_in_backoffice(): void

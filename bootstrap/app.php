@@ -26,11 +26,16 @@ return Application::configure(basePath: dirname(__DIR__))
         // Bahasa website publik (ID/EN/中文/RU).
         $middleware->web(append: [SetLocale::class]);
 
-        // Satu-satunya halaman login di aplikasi saat ini adalah login backoffice.
-        $middleware->redirectGuestsTo(fn () => route('backoffice.login'));
+        // Tamu yang membuka halaman berlogin: area member → login member, selain itu → login backoffice.
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('member', 'member/*')
+            ? route('member.portal')
+            : route('backoffice.login'));
 
         // Pengguna yang sudah login dan membuka /backoffice/login diarahkan ke dashboard-nya.
-        $middleware->redirectUsersTo(fn () => route('backoffice.home'));
+        // Member (tanpa peran staf) diarahkan ke Member Portal.
+        $middleware->redirectUsersTo(fn (Request $request) => $request->user() && ! $request->user()->canAccessBackoffice()
+            ? route('member.orders.index')
+            : route('backoffice.home'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Perubahan status yang tidak valid → kembali ke halaman sebelumnya dengan pesan error.

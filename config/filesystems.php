@@ -38,6 +38,15 @@ return [
             'report' => false,
         ],
 
+        // Berkas pesanan member (bukti bayar, foto Proof of Delivery) — privat, dilayani lewat controller.
+        // Vercel: UPLOADS_ROOT=/tmp/uploads (satu-satunya folder yang bisa ditulis).
+        'uploads' => [
+            'driver' => 'local',
+            'root' => env('UPLOADS_ROOT', storage_path('app/private/uploads')),
+            'throw' => false,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

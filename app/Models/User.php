@@ -23,6 +23,8 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'company',
+        'phone',
     ];
 
     /**
@@ -67,6 +69,23 @@ class User extends Authenticatable
     public function isMarketing(): bool
     {
         return $this->hasRole(UserRole::Marketing);
+    }
+
+    public function isMember(): bool
+    {
+        return $this->hasRole(UserRole::Member);
+    }
+
+    /** Pesanan milik member (UC-08 s/d UC-12). */
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    /** Letter of Interest yang dikirim saat member sedang login. */
+    public function inquiries(): HasMany
+    {
+        return $this->hasMany(Inquiry::class);
     }
 
     public function isGudang(): bool

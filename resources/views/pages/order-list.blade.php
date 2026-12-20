@@ -112,15 +112,15 @@
         <div class="mt-5 space-y-4">
             <div>
                 <label for="loi-name" class="label">{{ __('Nama') }}</label>
-                <input id="loi-name" name="name" class="field" maxlength="150" autocomplete="name" placeholder="{{ __('Contoh: Budi Santoso') }}">
+                <input id="loi-name" name="name" value="{{ $member?->name }}" class="field" maxlength="150" autocomplete="name" placeholder="{{ __('Contoh: Budi Santoso') }}">
             </div>
             <div>
                 <label for="loi-company" class="label">{{ __('Nama perusahaan') }}</label>
-                <input id="loi-company" name="company" class="field" maxlength="150" autocomplete="organization" placeholder="{{ __('Contoh: PT Maju Jaya') }}">
+                <input id="loi-company" name="company" value="{{ $member?->company }}" class="field" maxlength="150" autocomplete="organization" placeholder="{{ __('Contoh: PT Maju Jaya') }}">
             </div>
             <div>
                 <label for="loi-email" class="label">Email</label>
-                <input id="loi-email" name="email" type="email" class="field" maxlength="150" autocomplete="email" placeholder="{{ __('nama@perusahaan.co.id') }}">
+                <input id="loi-email" name="email" type="email" value="{{ $member?->email }}" class="field" maxlength="150" autocomplete="email" placeholder="{{ __('nama@perusahaan.co.id') }}">
             </div>
         </div>
 

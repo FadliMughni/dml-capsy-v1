@@ -84,7 +84,7 @@
                 </a>
 
                 <a href="{{ route('member.portal') }}"
-                   class="hidden whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition-colors lg:inline-flex {{ request()->routeIs('member.portal') ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
+                   class="hidden whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition-colors lg:inline-flex {{ request()->routeIs('member.*') ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800/60 hover:text-white' }}">
                     {{ __('Member Portal') }}
                 </a>
 

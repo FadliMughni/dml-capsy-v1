@@ -19,10 +19,15 @@ class EnsureUserHasRole
         $user = $request->user();
 
         if (! $user) {
-            return redirect()->guest(route('backoffice.login'));
+            return redirect()->guest(route($request->is('member', 'member/*') ? 'member.portal' : 'backoffice.login'));
         }
 
         $allowed = array_map(fn (string $role) => UserRole::from($role), $roles);
+
+        // Staf yang membuka Member Portal diarahkan ke halaman portal (berisi penjelasan & tombol keluar).
+        if (! $user->hasRole(...$allowed) && $allowed === [UserRole::Member]) {
+            return redirect()->route('member.portal');
+        }
 
         abort_unless($user->hasRole(...$allowed), 403, 'Anda tidak memiliki hak akses ke halaman ini.');
 

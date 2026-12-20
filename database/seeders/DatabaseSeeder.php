@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             CompanyProfileSeeder::class,
             ProductSeeder::class,
             InquirySeeder::class,
+            OrderSeeder::class, // Member Portal (UC-07 s/d UC-12)
         ]);
     }
 }

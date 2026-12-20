@@ -47,6 +47,8 @@ class InquiryController extends Controller
             'verificationRequests.requester:id,name',
             'verificationRequests.verifier:id,name',
             'followUps.user:id,name',
+            'order:id,inquiry_id,order_number,status,total',
+            'member:id,name,email',
         ]);
 
         return view('backoffice.marketing.inquiries.show', [

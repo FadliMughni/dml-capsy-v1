@@ -1,0 +1,81 @@
+@extends('layouts.backoffice')
+@section('title', 'Pesanan Member')
+@section('heading', 'Pesanan Member')
+
+@use('App\Models\Order')
+
+@section('content')
+@if ($needsAction)
+    <a href="{{ route('backoffice.marketing.orders.index', ['status' => 'Verifikasi Pembayaran']) }}"
+       class="mb-5 flex items-center justify-between gap-3 rounded-xl border border-orange-300 bg-orange-50 px-4 py-3 text-sm text-orange-900 hover:bg-orange-100">
+        <span><strong>{{ $needsAction }} bukti pembayaran</strong> menunggu verifikasi.</span>
+        <span class="font-semibold">Lihat &rarr;</span>
+    </a>
+@endif
+
+<form method="GET" action="{{ route('backoffice.marketing.orders.index') }}" class="bg-white rounded-xl border border-slate-200 p-4 mb-5 grid gap-3 sm:grid-cols-[1fr_16rem_auto] items-end" role="search">
+    <div>
+        <label for="q" class="block text-sm font-semibold mb-1">Cari</label>
+        <input id="q" name="q" type="search" value="{{ $keyword }}" placeholder="No. pesanan, no. LOI, nama member, produk…"
+               class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-600">
+    </div>
+    <div>
+        <label for="status" class="block text-sm font-semibold mb-1">Status</label>
+        <select id="status" name="status" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-600">
+            <option value="">Semua status</option>
+            @foreach ($statuses as $status)
+                <option value="{{ $status->value }}" @selected($activeStatus === $status)>{{ $status->label() }}</option>
+            @endforeach
+        </select>
+    </div>
+    <div class="flex gap-2">
+        <button type="submit" class="rounded-lg bg-red-700 hover:bg-red-800 text-white font-semibold px-4 py-2 text-sm">Terapkan</button>
+        @if ($keyword !== '' || $activeStatus)
+            <a href="{{ route('backoffice.marketing.orders.index') }}" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50">Reset</a>
+        @endif
+    </div>
+</form>
+
+<div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+    <div class="px-5 py-3 border-b border-slate-200 text-sm text-slate-700">
+        Menampilkan {{ $orders->firstItem() ?? 0 }}–{{ $orders->lastItem() ?? 0 }} dari {{ $orders->total() }} pesanan.
+        <span class="text-slate-600">Pesanan baru dibuat dari halaman detail inquiry (tombol “Buat Pesanan”).</span>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="min-w-full text-sm">
+            <thead class="bg-slate-50 text-left text-slate-700">
+                <tr>
+                    <th scope="col" class="px-4 py-3 font-semibold">No. Pesanan</th>
+                    <th scope="col" class="px-4 py-3 font-semibold">Tanggal</th>
+                    <th scope="col" class="px-4 py-3 font-semibold">Member</th>
+                    <th scope="col" class="px-4 py-3 font-semibold">Produk</th>
+                    <th scope="col" class="px-4 py-3 font-semibold text-right">Total</th>
+                    <th scope="col" class="px-4 py-3 font-semibold">Status</th>
+                    <th scope="col" class="px-4 py-3"><span class="sr-only">Aksi</span></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                @forelse ($orders as $order)
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3 font-mono font-semibold whitespace-nowrap">{{ $order->order_number }}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-slate-700">{{ $order->created_at->translatedFormat('d M Y') }}</td>
+                        <td class="px-4 py-3">
+                            <span class="block font-semibold">{{ $order->member->name }}</span>
+                            <span class="block text-xs text-slate-600">{{ $order->member->company ?: '—' }}</span>
+                        </td>
+                        <td class="px-4 py-3">{{ $order->itemsSummary() }}</td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap font-semibold">{{ Order::rupiah($order->total) }}</td>
+                        <td class="px-4 py-3">@include('backoffice.partials.status-badge', ['status' => $order->status])</td>
+                        <td class="px-4 py-3 text-right">
+                            <a href="{{ route('backoffice.marketing.orders.show', $order) }}" class="font-semibold text-red-700 hover:underline whitespace-nowrap">Detail<span class="sr-only"> {{ $order->order_number }}</span></a>
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="7" class="px-4 py-10 text-center text-slate-600">Belum ada pesanan yang cocok.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+</div>
+<div class="mt-4">{{ $orders->links() }}</div>
+@endsection

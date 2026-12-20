@@ -8,6 +8,7 @@ use App\Http\Controllers\Backoffice\NotificationController;
 use App\Http\Controllers\Backoffice\RoleController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\Member;
 use App\Http\Controllers\OrderListController;
 use App\Http\Controllers\ProductController;
 use App\Support\Locales;
@@ -23,7 +24,6 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [CompanyController::class, 'index'])->name('home');
 Route::get('/profil-perusahaan', [CompanyController::class, 'about'])->name('about');
 Route::get('/kontak', [CompanyController::class, 'contact'])->name('contact');
-Route::get('/member', [CompanyController::class, 'memberPortal'])->name('member.portal');
 
 // Pilihan bahasa website publik
 Route::get('/bahasa/{locale}', LocaleController::class)->whereIn('locale', array_keys(Locales::SUPPORTED))->name('locale.switch');
@@ -45,6 +45,35 @@ Route::permanentRedirect('/spesifikasi-teknis', '/katalog#panduan-material');
 Route::permanentRedirect('/tanya-ketersediaan', '/daftar-permintaan');
 Route::permanentRedirect('/penawaran', '/daftar-permintaan');
 Route::get('/inquiry/sukses/{number}', fn (string $number) => redirect()->route('order-list.sent', $number, 301));
+
+/*
+|--------------------------------------------------------------------------
+| Member Portal (UC-07 s/d UC-12)
+|--------------------------------------------------------------------------
+*/
+Route::prefix('member')->name('member.')->group(function () {
+    // UC-07 - Registrasi dan Login Member
+    Route::get('/', [Member\AuthController::class, 'showLogin'])->name('portal');
+    Route::post('masuk', [Member\AuthController::class, 'login'])->middleware('throttle:10,1')->name('login');
+    Route::get('daftar', [Member\AuthController::class, 'showRegister'])->name('register');
+    Route::post('daftar', [Member\AuthController::class, 'register'])->middleware('throttle:5,1')->name('register.store');
+    Route::post('keluar', [Member\AuthController::class, 'destroy'])->middleware('auth')->name('logout');
+
+    Route::middleware(['auth', 'role:member'])->group(function () {
+        // UC-10 - Memantau Status Pesanan
+        Route::get('pesanan', [Member\OrderController::class, 'index'])->name('orders.index');
+        // UC-12 - Melihat Riwayat Pesanan
+        Route::get('riwayat', [Member\OrderController::class, 'history'])->name('orders.history');
+        // UC-10 & UC-11 - Detail, linimasa status, Proof of Delivery
+        Route::get('pesanan/{order}', [Member\OrderController::class, 'show'])->name('orders.show');
+        // UC-08 - Mengonfirmasi Pesanan
+        Route::post('pesanan/{order}/konfirmasi', [Member\OrderController::class, 'confirm'])->name('orders.confirm');
+        Route::post('pesanan/{order}/batalkan', [Member\OrderController::class, 'cancel'])->name('orders.cancel');
+        // UC-09 - Informasi & unggah bukti pembayaran
+        Route::post('pesanan/{order}/bukti-bayar', [Member\OrderController::class, 'uploadPayment'])->middleware('throttle:10,1')->name('orders.payment');
+        Route::get('pesanan/{order}/berkas/{type}', [Member\OrderController::class, 'file'])->name('orders.file');
+    });
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -88,6 +117,17 @@ Route::prefix('backoffice')->name('backoffice.')->group(function () {
 
             // PBI 17 - Tandai Ditindaklanjuti
             Route::post('inquiry/{inquiry}/ditindaklanjuti', [Marketing\InquiryController::class, 'markFollowedUp'])->name('inquiries.mark-followed-up');
+
+            // Pesanan member: penawaran dari LOI, verifikasi pembayaran, pengiriman, Proof of Delivery
+            Route::get('inquiry/{inquiry}/buat-pesanan', [Marketing\OrderController::class, 'create'])->name('orders.create');
+            Route::post('inquiry/{inquiry}/buat-pesanan', [Marketing\OrderController::class, 'store'])->name('orders.store');
+            Route::get('pesanan', [Marketing\OrderController::class, 'index'])->name('orders.index');
+            Route::get('pesanan/{order}', [Marketing\OrderController::class, 'show'])->name('orders.show');
+            Route::post('pesanan/{order}/verifikasi-pembayaran', [Marketing\OrderController::class, 'approvePayment'])->name('orders.payment.approve');
+            Route::post('pesanan/{order}/tolak-pembayaran', [Marketing\OrderController::class, 'rejectPayment'])->name('orders.payment.reject');
+            Route::post('pesanan/{order}/kirim', [Marketing\OrderController::class, 'ship'])->name('orders.ship');
+            Route::post('pesanan/{order}/diterima', [Marketing\OrderController::class, 'deliver'])->name('orders.deliver');
+            Route::get('pesanan/{order}/berkas/{type}', [Marketing\OrderController::class, 'file'])->name('orders.file');
 
             // PBI 24 - Konten katalog & company profile
             Route::resource('kategori', Marketing\CategoryController::class)

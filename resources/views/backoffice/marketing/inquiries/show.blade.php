@@ -35,6 +35,9 @@
                     </dd>
                 </div>
                 <div><dt class="text-slate-600">Email</dt><dd class="font-semibold break-all">{{ $inquiry->email ?: '—' }}</dd></div>
+                <div class="sm:col-span-2"><dt class="text-slate-600">Akun Member</dt>
+                    <dd class="font-semibold">{{ $inquiry->member ? $inquiry->member->name.' ('.$inquiry->member->email.')' : 'Dikirim tanpa login (tamu)' }}</dd>
+                </div>
             </dl>
         </section>
 
@@ -140,6 +143,20 @@
                 Hubungi via WhatsApp
             </a>
             <p class="text-xs text-slate-600 mt-2">Pesan otomatis berisi nomor inquiry{{ $verification?->result ? ' dan hasil verifikasi' : '' }}. Komunikasi dilakukan di luar sistem, lalu catat hasilnya di kolom tindak lanjut.</p>
+
+            {{-- Pesanan member (penawaran harga → Member Portal) --}}
+            @if ($inquiry->order)
+                <hr class="my-5 border-slate-200">
+                <p class="text-sm font-semibold">Pesanan member</p>
+                <a href="{{ route('backoffice.marketing.orders.show', $inquiry->order) }}" class="mt-2 flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2.5 text-sm hover:bg-slate-50">
+                    <span class="font-mono font-semibold">{{ $inquiry->order->order_number }}</span>
+                    @include('backoffice.partials.status-badge', ['status' => $inquiry->order->status])
+                </a>
+            @elseif ($inquiry->canCreateOrder())
+                <hr class="my-5 border-slate-200">
+                <a href="{{ route('backoffice.marketing.orders.create', $inquiry) }}" class="w-full inline-flex items-center justify-center rounded-lg bg-red-700 hover:bg-red-800 text-white font-bold px-4 py-2.5 text-sm">Buat Pesanan (Penawaran Harga)</a>
+                <p class="text-xs text-slate-600 mt-2">Penawaran dikirim ke Member Portal{{ $inquiry->member ? ' milik '.$inquiry->member->name : '' }}; member mengonfirmasi lalu membayar di sana.</p>
+            @endif
 
             @if ($inquiry->status === InquiryStatus::Baru)
                 <hr class="my-5 border-slate-200">

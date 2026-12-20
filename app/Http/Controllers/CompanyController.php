@@ -37,10 +37,4 @@ class CompanyController extends Controller
     {
         return view('pages.contact', ['companyProfile' => CompanyProfile::current()]);
     }
-
-    /** Member Portal (pelacakan pesanan) belum tersedia; halaman informasi sementara. */
-    public function memberPortal()
-    {
-        return view('pages.member-portal');
-    }
 }

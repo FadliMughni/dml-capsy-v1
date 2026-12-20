@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="640" viewBox="0 0 480 640" font-family="Arial, Helvetica, sans-serif">
+  <rect width="480" height="640" fill="#f1f5f9"/>
+  <rect x="40" y="40" width="400" height="560" rx="16" fill="#ffffff" stroke="#cbd5e1"/>
+  <rect x="40" y="40" width="400" height="96" rx="16" fill="#1e3a8a"/>
+  <rect x="40" y="110" width="400" height="26" fill="#1e3a8a"/>
+  <text x="240" y="88" fill="#ffffff" font-size="22" font-weight="700" text-anchor="middle">BUKTI TRANSFER</text>
+  <text x="240" y="116" fill="#bfdbfe" font-size="13" text-anchor="middle">Contoh data demo — bukan transaksi asli</text>
+  <circle cx="240" cy="190" r="30" fill="#16a34a"/>
+  <path d="M226 190 l10 10 l18 -20" stroke="#ffffff" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="240" y="252" fill="#16a34a" font-size="18" font-weight="700" text-anchor="middle">Transfer Berhasil</text>
+  <g font-size="14" fill="#475569">
+    <text x="72" y="310">Tanggal</text>
+    <text x="72" y="350">Rekening tujuan</text>
+    <text x="72" y="390">Atas nama</text>
+    <text x="72" y="430">Berita</text>
+    <text x="72" y="470">Pengirim</text>
+  </g>
+  <g font-size="14" fill="#0f172a" font-weight="700" text-anchor="end">
+    <text x="408" y="310">Demo</text>
+    <text x="408" y="350">BCA 123 456 7890</text>
+    <text x="408" y="390">PT Duta Mitra Luhur</text>
+    <text x="408" y="430">Pembayaran pesanan</text>
+    <text x="408" y="470">PT Sepatu Nusantara</text>
+  </g>
+  <line x1="72" y1="500" x2="408" y2="500" stroke="#e2e8f0" stroke-width="2" stroke-dasharray="6 6"/>
+  <text x="72" y="545" fill="#475569" font-size="14">Status</text>
+  <text x="408" y="545" fill="#16a34a" font-size="16" font-weight="700" text-anchor="end">BERHASIL</text>
+</svg>

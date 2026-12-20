@@ -29,6 +29,7 @@ class Inquiry extends Model
         'notes',
         'status',
         'whatsapp_url',
+        'user_id',
     ];
 
     protected $attributes = [
@@ -41,6 +42,24 @@ class Inquiry extends Model
             'status' => InquiryStatus::class,
             'quantity' => 'integer',
         ];
+    }
+
+    /** Member yang mengirim LOI (kosong bila dikirim tanpa akun). */
+    public function member(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /** Pesanan yang dibuat Marketing dari LOI ini (UC-08). */
+    public function order(): HasOne
+    {
+        return $this->hasOne(Order::class);
+    }
+
+    /** Pesanan hanya dibuat setelah bahan dicek Gudang dan (sebagian) tersedia. */
+    public function canCreateOrder(): bool
+    {
+        return in_array($this->status, [InquiryStatus::Tersedia, InquiryStatus::TersediaSebagian, InquiryStatus::Ditindaklanjuti], true);
     }
 
     public function product(): BelongsTo

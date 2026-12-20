@@ -25,6 +25,8 @@ class OrderListController extends Controller
         return view('pages.order-list', [
             'units' => InquiryItem::UNITS,
             'salesWhatsApp' => CompanyProfile::current()->whatsappNumber(),
+            // Member yang login: kolom kontak terisi otomatis dan LOI tersimpan di Member Portal.
+            'member' => auth()->user()?->isMember() ? auth()->user() : null,
         ]);
     }
 
@@ -56,12 +58,18 @@ class OrderListController extends Controller
 
         $salesPhone = CompanyProfile::current()->whatsappNumber();
 
-        $inquiry = $this->saveWithUniqueNumber(function (string $number) use ($data, $items, $salesPhone) {
+        // Member yang sedang login: LOI ditautkan ke akunnya (muncul di Member Portal),
+        // dan data kontak yang dikosongkan diisi dari profil member.
+        $member = $request->user()?->isMember() ? $request->user() : null;
+
+        $inquiry = $this->saveWithUniqueNumber(function (string $number) use ($data, $items, $salesPhone, $member) {
             $inquiry = new Inquiry([
                 'inquiry_number' => $number,
-                'name' => $this->clean($data['name'] ?? null),
-                'company' => $this->clean($data['company'] ?? null),
-                'email' => $this->clean($data['email'] ?? null),
+                'name' => $this->clean($data['name'] ?? null) ?? $member?->name,
+                'company' => $this->clean($data['company'] ?? null) ?? $member?->company,
+                'email' => $this->clean($data['email'] ?? null) ?? $member?->email,
+                'phone' => $member?->phone,
+                'user_id' => $member?->id,
                 'status' => InquiryStatus::Baru,
             ]);
             $inquiry->fillSummaryFromItems($items);

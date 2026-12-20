@@ -1,0 +1,223 @@
+@extends('layouts.backoffice')
+@section('title', 'Pesanan '.$order->order_number)
+@section('heading', 'Detail Pesanan')
+
+@use('App\Enums\OrderStatus')
+@use('App\Models\Order')
+
+@php
+    $status = $order->status;
+    $input = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-600';
+@endphp
+
+@section('content')
+<nav class="text-sm mb-4" aria-label="Breadcrumb">
+    <a href="{{ route('backoffice.marketing.orders.index') }}" class="text-red-700 font-semibold hover:underline">&larr; Kembali ke daftar pesanan</a>
+</nav>
+
+<div class="flex flex-col sm:flex-row sm:items-center gap-3 mb-6">
+    <div>
+        <p class="text-xs font-semibold text-slate-600 uppercase tracking-wide">Nomor Pesanan</p>
+        <p class="font-mono text-xl sm:text-2xl font-extrabold">{{ $order->order_number }}</p>
+        <p class="text-sm text-slate-700">
+            Dibuat {{ $order->created_at->translatedFormat('d F Y · H:i') }} oleh {{ $order->creator?->name ?? '—' }}
+            @if ($order->inquiry) · dari <a href="{{ route('backoffice.marketing.inquiries.show', $order->inquiry) }}" class="font-mono font-semibold text-red-700 hover:underline">{{ $order->inquiry->inquiry_number }}</a>@endif
+        </p>
+    </div>
+    <div class="sm:ml-auto sm:text-right">
+        @include('backoffice.partials.status-badge', ['status' => $status])
+        <p class="mt-1 text-xl font-extrabold">{{ Order::rupiah($order->total) }}</p>
+    </div>
+</div>
+
+<div class="grid gap-6 lg:grid-cols-3">
+    <div class="lg:col-span-2 space-y-6">
+        <section class="bg-white rounded-xl border border-slate-200 p-5" aria-labelledby="data-member">
+            <h2 id="data-member" class="font-bold mb-4">Member</h2>
+            <dl class="grid sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+                <div><dt class="text-slate-600">Nama</dt><dd class="font-semibold">{{ $order->member->name }}</dd></div>
+                <div><dt class="text-slate-600">Perusahaan</dt><dd class="font-semibold">{{ $order->member->company ?: '—' }}</dd></div>
+                <div><dt class="text-slate-600">WhatsApp</dt><dd class="font-semibold">{{ $order->member->phone ?: '—' }}</dd></div>
+                <div><dt class="text-slate-600">Email</dt><dd class="font-semibold break-all">{{ $order->member->email }}</dd></div>
+                <div class="sm:col-span-2"><dt class="text-slate-600">Alamat pengiriman</dt><dd class="whitespace-pre-line">{{ $order->shipping_address ?: '—' }}</dd></div>
+            </dl>
+        </section>
+
+        <section class="bg-white rounded-xl border border-slate-200 overflow-hidden" aria-labelledby="data-produk">
+            <h2 id="data-produk" class="font-bold px-5 pt-5 pb-3">Rincian Produk</h2>
+            <div class="overflow-x-auto">
+                <table class="min-w-full text-sm">
+                    <thead class="bg-slate-50 text-left text-slate-700">
+                        <tr>
+                            <th scope="col" class="px-4 py-2 font-semibold">Produk</th>
+                            <th scope="col" class="px-4 py-2 font-semibold text-right">Jumlah</th>
+                            <th scope="col" class="px-4 py-2 font-semibold text-right">Harga</th>
+                            <th scope="col" class="px-4 py-2 font-semibold text-right">Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach ($order->items as $item)
+                            <tr>
+                                <td class="px-4 py-3 min-w-56"><span class="font-semibold">{{ $item->product_name }}</span>
+                                    <span class="block text-xs text-slate-600">{{ collect([$item->size, $item->variant])->filter()->join(' · ') ?: '—' }}</span></td>
+                                <td class="px-4 py-3 text-right whitespace-nowrap">{{ $item->quantityLabel() }}</td>
+                                <td class="px-4 py-3 text-right whitespace-nowrap">{{ Order::rupiah($item->unit_price) }}</td>
+                                <td class="px-4 py-3 text-right whitespace-nowrap font-semibold">{{ Order::rupiah($item->line_total) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot class="border-t border-slate-200">
+                        <tr><td colspan="3" class="px-4 py-2 text-right text-slate-600">Subtotal</td><td class="px-4 py-2 text-right">{{ Order::rupiah($order->subtotal) }}</td></tr>
+                        <tr><td colspan="3" class="px-4 py-2 text-right text-slate-600">Ongkos kirim</td><td class="px-4 py-2 text-right">{{ Order::rupiah($order->shipping_cost) }}</td></tr>
+                        <tr><td colspan="3" class="px-4 py-2 text-right font-bold">Total</td><td class="px-4 py-2 text-right font-extrabold">{{ Order::rupiah($order->total) }}</td></tr>
+                    </tfoot>
+                </table>
+            </div>
+            @if ($order->terms)
+                <p class="px-5 py-4 border-t border-slate-200 text-sm"><span class="font-semibold">Ketentuan:</span> <span class="whitespace-pre-line">{{ $order->terms }}</span></p>
+            @endif
+        </section>
+
+        @if ($order->payment_proof_path)
+            <section class="bg-white rounded-xl border border-slate-200 p-5" aria-labelledby="data-bayar">
+                <h2 id="data-bayar" class="font-bold mb-4">Bukti Pembayaran</h2>
+                <dl class="grid sm:grid-cols-3 gap-x-6 gap-y-3 text-sm">
+                    <div><dt class="text-slate-600">Pengirim</dt><dd class="font-semibold">{{ $order->payment_sender_name }}</dd></div>
+                    <div><dt class="text-slate-600">Tanggal transfer</dt><dd class="font-semibold">{{ $order->payment_transfer_date?->translatedFormat('d M Y') }}</dd></div>
+                    <div><dt class="text-slate-600">Diunggah</dt><dd class="font-semibold">{{ $order->payment_uploaded_at?->translatedFormat('d M Y H:i') }}</dd></div>
+                    @if ($order->payment_verified_at)
+                        <div class="sm:col-span-3"><dt class="text-slate-600">Diverifikasi</dt><dd class="font-semibold text-emerald-800">{{ $order->payment_verified_at->translatedFormat('d M Y H:i') }} oleh {{ $order->paymentVerifier?->name }}</dd></div>
+                    @endif
+                </dl>
+                @php($proofUrl = route('backoffice.marketing.orders.file', [$order, 'bukti-bayar']))
+                @if ($order->fileIsPdf('bukti-bayar'))
+                    <a href="{{ $proofUrl }}" target="_blank" rel="noopener" class="mt-4 inline-block font-semibold text-red-700 hover:underline">Buka bukti pembayaran (PDF) ↗</a>
+                @else
+                    <a href="{{ $proofUrl }}" target="_blank" rel="noopener" class="mt-4 block max-w-md overflow-hidden rounded-lg border border-slate-200">
+                        <img src="{{ $proofUrl }}" alt="Bukti pembayaran {{ $order->order_number }}" class="w-full object-contain bg-slate-50 max-h-96" loading="lazy">
+                    </a>
+                @endif
+            </section>
+        @endif
+
+        @if ($status === OrderStatus::Selesai)
+            <section class="bg-white rounded-xl border border-slate-200 p-5" aria-labelledby="data-pod">
+                <h2 id="data-pod" class="font-bold mb-4">Proof of Delivery</h2>
+                <dl class="grid sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+                    <div><dt class="text-slate-600">Penerima</dt><dd class="font-semibold">{{ $order->pod_receiver_name }}</dd></div>
+                    <div><dt class="text-slate-600">Diterima</dt><dd class="font-semibold">{{ $order->delivered_at?->translatedFormat('d M Y H:i') }}</dd></div>
+                    @if ($order->pod_notes)<div class="sm:col-span-2"><dt class="text-slate-600">Catatan</dt><dd>{{ $order->pod_notes }}</dd></div>@endif
+                </dl>
+                @php($podUrl = route('backoffice.marketing.orders.file', [$order, 'bukti-terima']))
+                @if ($order->fileIsPdf('bukti-terima'))
+                    <a href="{{ $podUrl }}" target="_blank" rel="noopener" class="mt-4 inline-block font-semibold text-red-700 hover:underline">Buka bukti penerimaan (PDF) ↗</a>
+                @else
+                    <a href="{{ $podUrl }}" target="_blank" rel="noopener" class="mt-4 block max-w-md overflow-hidden rounded-lg border border-slate-200">
+                        <img src="{{ $podUrl }}" alt="Foto bukti penerimaan {{ $order->order_number }}" class="w-full object-contain bg-slate-50 max-h-96" loading="lazy">
+                    </a>
+                @endif
+            </section>
+        @endif
+
+        <section class="bg-white rounded-xl border border-slate-200 p-5" aria-labelledby="riwayat">
+            <h2 id="riwayat" class="font-bold mb-4">Riwayat Status</h2>
+            <ol class="space-y-4">
+                @foreach ($order->histories->reverse() as $history)
+                    <li class="border-l-4 {{ $loop->first ? 'border-red-600' : 'border-slate-300' }} pl-4">
+                        <p class="text-xs text-slate-600">{{ $history->created_at->translatedFormat('d M Y H:i') }} · {{ $history->user?->name ?? 'Sistem' }}</p>
+                        <p class="text-sm font-semibold mt-0.5">@include('backoffice.partials.status-badge', ['status' => $history->status])</p>
+                        @if ($history->note)<p class="text-sm mt-1 text-slate-800">{{ $history->note }}</p>@endif
+                    </li>
+                @endforeach
+            </ol>
+        </section>
+    </div>
+
+    {{-- AKSI sesuai status --}}
+    <aside class="space-y-6">
+        <section class="bg-white rounded-xl border border-slate-200 p-5" aria-labelledby="aksi">
+            <h2 id="aksi" class="font-bold mb-3">Tindakan</h2>
+
+            @switch($status)
+                @case(OrderStatus::MenungguKonfirmasi)
+                    <p class="text-sm text-slate-700">Menunggu member mengonfirmasi penawaran di Member Portal. Ingatkan member lewat WhatsApp bila perlu.</p>
+                    @break
+
+                @case(OrderStatus::MenungguPembayaran)
+                    <p class="text-sm text-slate-700">Member sudah mengonfirmasi. Menunggu pembayaran sebelum <strong>{{ $order->payment_due_date?->translatedFormat('d M Y') }}</strong>@if ($order->isPaymentOverdue()) <span class="text-red-700 font-semibold">(sudah lewat)</span>@endif.</p>
+                    @if ($order->payment_rejection_note)
+                        <p class="mt-3 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-900">Bukti sebelumnya ditolak: {{ $order->payment_rejection_note }}</p>
+                    @endif
+                    @break
+
+                @case(OrderStatus::VerifikasiPembayaran)
+                    <p class="text-sm text-slate-700 mb-4">Cocokkan bukti transfer dengan mutasi rekening sebesar <strong>{{ Order::rupiah($order->total) }}</strong>.</p>
+                    <form method="POST" action="{{ route('backoffice.marketing.orders.payment.approve', $order) }}" onsubmit="return confirm('Pembayaran sudah masuk dan sesuai?');">
+                        @csrf
+                        <button type="submit" class="w-full rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-4 py-2.5 text-sm">Pembayaran Valid — Proses Pesanan</button>
+                    </form>
+                    <form method="POST" action="{{ route('backoffice.marketing.orders.payment.reject', $order) }}" class="mt-5 space-y-2 border-t border-slate-200 pt-4">
+                        @csrf
+                        <label for="payment_rejection_note" class="block text-sm font-semibold">Tolak bukti pembayaran</label>
+                        <textarea id="payment_rejection_note" name="payment_rejection_note" rows="3" maxlength="1000" required class="{{ $input }}" placeholder="Contoh: nominal transfer kurang Rp 50.000 / foto tidak terbaca.">{{ old('payment_rejection_note') }}</textarea>
+                        <button type="submit" class="w-full rounded-lg border border-red-300 text-red-800 hover:bg-red-50 font-semibold px-4 py-2 text-sm">Tolak &amp; Minta Unggah Ulang</button>
+                    </form>
+                    @break
+
+                @case(OrderStatus::Diproses)
+                    <p class="text-sm text-slate-700 mb-4">Setelah barang siap dan diserahkan ke ekspedisi, catat pengirimannya.</p>
+                    <form method="POST" action="{{ route('backoffice.marketing.orders.ship', $order) }}" class="space-y-3">
+                        @csrf
+                        <div>
+                            <label for="courier" class="block text-sm font-semibold mb-1">Ekspedisi / armada <span class="text-red-700">*</span></label>
+                            <input id="courier" name="courier" value="{{ old('courier') }}" required maxlength="100" class="{{ $input }}" placeholder="Contoh: JNE Trucking / Armada DML">
+                        </div>
+                        <div>
+                            <label for="tracking_number" class="block text-sm font-semibold mb-1">No. resi / surat jalan</label>
+                            <input id="tracking_number" name="tracking_number" value="{{ old('tracking_number') }}" maxlength="100" class="{{ $input }}">
+                        </div>
+                        <div>
+                            <label for="shipped_at" class="block text-sm font-semibold mb-1">Waktu kirim <span class="text-red-700">*</span></label>
+                            <input id="shipped_at" name="shipped_at" type="datetime-local" required value="{{ old('shipped_at', now()->format('Y-m-d\TH:i')) }}" max="{{ now()->format('Y-m-d\TH:i') }}" class="{{ $input }}">
+                        </div>
+                        <button type="submit" class="w-full rounded-lg bg-red-700 hover:bg-red-800 text-white font-bold px-4 py-2.5 text-sm">Tandai Dikirim</button>
+                    </form>
+                    @break
+
+                @case(OrderStatus::Dikirim)
+                    <p class="text-sm text-slate-700 mb-4">Dikirim via <strong>{{ $order->courier }}</strong>@if ($order->tracking_number) (resi <span class="font-mono">{{ $order->tracking_number }}</span>)@endif. Setelah barang diterima, unggah Proof of Delivery.</p>
+                    <form method="POST" action="{{ route('backoffice.marketing.orders.deliver', $order) }}" enctype="multipart/form-data" class="space-y-3">
+                        @csrf
+                        <div>
+                            <label for="pod_receiver_name" class="block text-sm font-semibold mb-1">Nama penerima <span class="text-red-700">*</span></label>
+                            <input id="pod_receiver_name" name="pod_receiver_name" value="{{ old('pod_receiver_name') }}" required maxlength="150" class="{{ $input }}">
+                        </div>
+                        <div>
+                            <label for="delivered_at" class="block text-sm font-semibold mb-1">Waktu diterima <span class="text-red-700">*</span></label>
+                            <input id="delivered_at" name="delivered_at" type="datetime-local" required value="{{ old('delivered_at', now()->format('Y-m-d\TH:i')) }}" max="{{ now()->format('Y-m-d\TH:i') }}" class="{{ $input }}">
+                        </div>
+                        <div>
+                            <label for="pod_photo" class="block text-sm font-semibold mb-1">Foto / scan surat jalan bertanda tangan <span class="text-red-700">*</span></label>
+                            <input id="pod_photo" name="pod_photo" type="file" required accept="image/jpeg,image/png,image/webp,application/pdf" class="block w-full text-sm">
+                            <p class="mt-1 text-xs text-slate-600">JPG, PNG, WEBP, atau PDF. Maks. 2 MB.</p>
+                        </div>
+                        <div>
+                            <label for="pod_notes" class="block text-sm font-semibold mb-1">Catatan</label>
+                            <textarea id="pod_notes" name="pod_notes" rows="2" maxlength="1000" class="{{ $input }}">{{ old('pod_notes') }}</textarea>
+                        </div>
+                        <button type="submit" class="w-full rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-4 py-2.5 text-sm">Simpan Proof of Delivery &amp; Selesaikan</button>
+                    </form>
+                    @break
+
+                @case(OrderStatus::Selesai)
+                    <p class="text-sm text-emerald-800 font-semibold">Pesanan selesai. Member dapat melihat Proof of Delivery di Member Portal.</p>
+                    @break
+
+                @case(OrderStatus::Dibatalkan)
+                    <p class="text-sm text-red-800">Dibatalkan member: {{ $order->cancel_reason }}</p>
+                    @break
+            @endswitch
+        </section>
+    </aside>
+</div>
+@endsection
