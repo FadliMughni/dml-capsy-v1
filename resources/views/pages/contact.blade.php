@@ -5,8 +5,6 @@
 
 {{-- Satu tujuan: menghubungi perusahaan. Tanpa formulir — pemesanan produk lewat Daftar Permintaan. --}}
 @section('content')
-@php($mapQuery = rawurlencode($companyProfile->company_name.', '.$companyProfile->address))
-
 <section class="border-b border-slate-800">
     <div class="container-page py-10 sm:py-14">
         <nav class="text-xs text-slate-400" aria-label="Breadcrumb">
@@ -68,9 +66,9 @@
         <div class="lg:col-span-7">
             <h2 class="sr-only">{{ __('Peta lokasi') }}</h2>
             <iframe title="{{ __('Peta lokasi') }} {{ $companyProfile->company_name }}"
-                    src="https://www.google.com/maps?q={{ $mapQuery }}&output=embed"
+                    src="{{ $companyProfile->mapEmbedUrl() }}"
                     class="aspect-[4/3] w-full rounded-2xl border-0 bg-slate-900" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-            <a href="{{ $companyProfile->maps_url ?: 'https://www.google.com/maps/search/?api=1&query='.$mapQuery }}" target="_blank" rel="noopener"
+            <a href="{{ $companyProfile->mapLinkUrl() }}" target="_blank" rel="noopener"
                class="btn-link mt-3">{{ __('Buka di Google Maps') }} ↗</a>
         </div>
     </div>

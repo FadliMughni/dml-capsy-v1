@@ -25,6 +25,8 @@ class CompanyProfile extends Model
         'email',
         'operating_hours',
         'maps_url',
+        'map_latitude',
+        'map_longitude',
         'stats',
     ];
 
@@ -32,6 +34,8 @@ class CompanyProfile extends Model
     {
         return [
             'stats' => 'array',
+            'map_latitude' => 'float',
+            'map_longitude' => 'float',
         ];
     }
 
@@ -65,6 +69,27 @@ class CompanyProfile extends Model
     public function whatsappNumber(): string
     {
         return Inquiry::normalizeWhatsAppNumber($this->whatsapp ?: config('services.sales_whatsapp', '6289501823280'));
+    }
+
+    /** Isi peta: titik koordinat bila ada (pin tepat di lokasi), selain itu nama + alamat. */
+    public function mapQuery(): string
+    {
+        if ($this->map_latitude !== null && $this->map_longitude !== null) {
+            return $this->map_latitude.','.$this->map_longitude;
+        }
+
+        return $this->company_name.', '.$this->address;
+    }
+
+    public function mapEmbedUrl(): string
+    {
+        return 'https://www.google.com/maps?q='.rawurlencode($this->mapQuery()).'&z=17&output=embed';
+    }
+
+    /** Tautan "Buka di Google Maps": tautan resmi dari Marketing, atau pencarian titik/alamat. */
+    public function mapLinkUrl(): string
+    {
+        return $this->maps_url ?: 'https://www.google.com/maps/search/?api=1&query='.rawurlencode($this->mapQuery());
     }
 
     public function phoneHref(): string
@@ -101,7 +126,10 @@ class CompanyProfile extends Model
             'whatsapp' => '0895-0182-3280',
             'email' => 'duta_mitraluhur@yahoo.co.id',
             'operating_hours' => "Senin - Jumat: 08:00 - 17:00 WIB\nSabtu: 08:00 - 13:00 WIB",
-            'maps_url' => null,
+            // Titik resmi: PT.DIVA/PT.DUTA, Pergudangan Sentra Bitung Blok C7, Kadu, Curug.
+            'maps_url' => 'https://maps.app.goo.gl/4jdvmgR6J7x3YQPj9',
+            'map_latitude' => -6.2190922,
+            'map_longitude' => 106.5669976,
             'stats' => [
                 ['value' => '500+', 'label' => 'KLIEN PABRIK & TAMBANG'],
                 ['value' => '1,200+', 'label' => 'SPESIFIKASI KOMPONEN'],

@@ -83,6 +83,20 @@
             <input id="maps_url" name="maps_url" type="url" maxlength="500" value="{{ old('maps_url', $profile->maps_url) }}" placeholder="https://maps.app.goo.gl/..." class="{{ $input }}">
             @error('maps_url') <p class="text-sm text-red-700 mt-1">{{ $message }}</p> @enderror
         </div>
+        <fieldset>
+            <legend class="block text-sm font-semibold mb-1">Titik Lokasi di Peta</legend>
+            <p class="text-sm text-slate-600 mb-2">Pin peta di halaman Kontak. Di Google Maps, klik kanan titik perusahaan lalu salin angkanya (contoh: -6.2190922, 106.5669976). Kosongkan keduanya agar peta memakai alamat.</p>
+            <div class="grid gap-3 sm:grid-cols-2">
+                @foreach (['map_latitude' => 'Latitude', 'map_longitude' => 'Longitude'] as $field => $label)
+                    <div>
+                        <label for="{{ $field }}" class="block text-sm mb-1">{{ $label }}</label>
+                        <input id="{{ $field }}" name="{{ $field }}" type="text" inputmode="decimal" maxlength="20" value="{{ old($field, $profile->{$field}) }}" class="{{ $input }}"
+                               @error($field) aria-invalid="true" aria-describedby="{{ $field }}-error" @enderror>
+                        @error($field) <p id="{{ $field }}-error" class="text-sm text-red-700 mt-1">{{ $message }}</p> @enderror
+                    </div>
+                @endforeach
+            </div>
+        </fieldset>
     </section>
 
     <section class="bg-white rounded-xl border border-slate-200 p-5" aria-labelledby="statistik">

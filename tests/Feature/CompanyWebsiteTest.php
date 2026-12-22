@@ -30,7 +30,10 @@ class CompanyWebsiteTest extends TestCase
         $response->assertSee('15+ Thn');
 
         $this->get(route('about'))->assertOk()->assertSee('PT Duta Mitra Luhur');
-        $this->get(route('contact'))->assertOk()->assertSee('Hubungi Kami')->assertDontSee('<form', false);
+        $this->get(route('contact'))->assertOk()->assertSee('Hubungi Kami')->assertDontSee('<form', false)
+            // Peta menandai titik resmi perusahaan (Pergudangan Sentra Bitung C7).
+            ->assertSee('maps?q='.rawurlencode('-6.2190922,106.5669976').'&amp;z=17&amp;output=embed', false)
+            ->assertSee('href="https://maps.app.goo.gl/4jdvmgR6J7x3YQPj9"', false);
         $this->get(route('login'))->assertOk()->assertSee('Login');
     }
 

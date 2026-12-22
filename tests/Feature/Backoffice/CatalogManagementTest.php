@@ -310,6 +310,8 @@ class CatalogManagementTest extends TestCase
             'phone' => '(021) 1111-2222',
             'whatsapp' => '0812-0000-1111',
             'email' => 'sales@dutarubber.test',
+            'map_latitude' => '-6.1234567',
+            'map_longitude' => '106.7654321',
             'stats' => [['value' => '999+', 'label' => 'PROYEK SELESAI'], ['value' => '', 'label' => '']],
         ]);
 
@@ -330,7 +332,8 @@ class CatalogManagementTest extends TestCase
         $this->get(route('contact'))
             ->assertSee('(021) 1111-2222')
             ->assertSee('sales@dutarubber.test')
-            ->assertSee('https://wa.me/6281200001111', false);
+            ->assertSee('https://wa.me/6281200001111', false)
+            ->assertSee('https://www.google.com/maps?q='.rawurlencode('-6.1234567,106.7654321').'&amp;z=17&amp;output=embed', false);
 
         $this->get(route('home'))
             ->assertSee('999+')
@@ -344,12 +347,15 @@ class CatalogManagementTest extends TestCase
         $this->actingAs($this->marketing)
             ->put(route('backoffice.marketing.company-profile.update'), [
                 'company_name' => '', 'email' => 'bukan-email', 'whatsapp' => 'abc', 'maps_url' => 'javascript:alert(1)',
+                'map_latitude' => '-200', 'map_longitude' => '',
             ])
             ->assertSessionHasErrors([
                 'company_name' => 'Nama perusahaan wajib diisi.',
                 'email' => 'Format email tidak valid.',
                 'whatsapp' => 'Format nomor WhatsApp tidak valid.',
                 'maps_url' => 'Tautan Google Maps harus berupa URL https yang valid.',
+                'map_latitude' => 'Latitude harus angka antara -90 dan 90 (contoh: -6.2190922).',
+                'map_longitude' => 'Isi latitude dan longitude bersamaan.',
             ]);
     }
 
