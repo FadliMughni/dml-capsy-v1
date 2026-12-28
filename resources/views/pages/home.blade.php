@@ -23,7 +23,7 @@
             <span class="block text-red-500">{{ __('SEGALA KEBUTUHAN INDUSTRI') }}</span>
         </h1>
         <p class="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
-            {{ __('SIR, rubber soles, seal, plug rubber, mudguard, cover stir mobil, hingga bahan baku karet — diproduksi dan disalurkan dari pabrik kami di Tangerang.') }}
+            {{ __('Rubber soles, seal, plug rubber, mudguard, cover stir mobil, hingga bahan baku SiO2 dan calcium carbonate — diproduksi dan disalurkan dari pabrik kami di Tangerang.') }}
         </p>
         <div class="mt-10 flex justify-center">
             <a href="{{ route('catalog.index') }}" class="btn btn-primary btn-lg">
