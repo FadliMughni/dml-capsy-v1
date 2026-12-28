@@ -37,7 +37,8 @@
             <p class="mt-2 text-[11px] text-slate-500">{{ __('Ketahanan untuk :material; material lain tersedia sesuai kebutuhan.', ['material' => $primary['short']]) }}</p>
         @endif
 
-        <div class="mt-auto flex flex-wrap items-center gap-3 pt-5">
+        <x-product-price :product="$product" class="mt-auto pt-4" />
+        <div class="flex flex-wrap items-center gap-3 pt-4">
             <x-add-to-order-button :product="$product" class="flex-1" />
             <a href="{{ route('catalog.show', $product->slug) }}" class="btn-link text-xs">{{ __('Detail') }}<span class="sr-only"> {{ $product->name }}</span></a>
         </div>

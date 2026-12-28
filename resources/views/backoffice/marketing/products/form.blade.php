@@ -62,6 +62,13 @@
                     @error('slug') <p class="text-sm text-red-700 mt-1">{{ $message }}</p> @enderror
                 </div>
                 <div class="sm:col-span-2">
+                    <label for="start_price" class="block text-sm font-semibold mb-1">Harga Awal (USD) per {{ $product->orderUnit() }} <span class="font-normal text-slate-600">(opsional)</span></label>
+                    <input id="start_price" name="start_price" type="number" inputmode="decimal" min="0.01" step="0.01" class="{{ $input }} sm:max-w-xs" placeholder="Contoh: 1.85"
+                           value="{{ old('start_price', $product->start_price ? \App\Enums\Currency::Dolar->toInput($product->start_price) : '') }}" aria-describedby="start_price-hint">
+                    <p id="start_price-hint" class="text-sm text-slate-600 mt-1">Tampil di katalog sebagai "Mulai dari USD …". Satuannya mengikuti kolom Minimal Order. Bila kosong, katalog menampilkan "Hubungi Marketing".</p>
+                    @error('start_price') <p class="text-sm text-red-700 mt-1">{{ $message }}</p> @enderror
+                </div>
+                <div class="sm:col-span-2">
                     <label for="short_description" class="block text-sm font-semibold mb-1">Deskripsi Singkat</label>
                     <textarea id="short_description" name="short_description" rows="2" maxlength="500" class="{{ $input }}">{{ old('short_description', $product->short_description) }}</textarea>
                 </div>

@@ -235,6 +235,32 @@ class CatalogManagementTest extends TestCase
         Storage::disk('public')->assertMissing($image->path);
     }
 
+    public function test_start_price_is_optional_and_shown_in_catalog(): void
+    {
+        $category = ProductCategory::factory()->create();
+        $payload = $this->productPayload($category, ['min_order' => '500 Pasang', 'start_price' => '1.85']);
+        $this->actingAs($this->marketing)->post(route('backoffice.marketing.products.store'), $payload)->assertSessionHasNoErrors();
+
+        $product = Product::where('slug', 'seal-karet-nbr-tahan-oli')->firstOrFail();
+        $this->assertSame(185, $product->start_price);
+        $this->get(route('backoffice.marketing.products.edit', $product))->assertOk()->assertSee('value="1.85"', false);
+        $this->get(route('backoffice.marketing.products.index'))->assertOk()->assertSee('USD 1.85 / Pasang');
+        foreach ([route('catalog.index'), route('catalog.show', $product->slug)] as $url) {
+            $this->get($url)->assertOk()->assertSeeInOrder(['Mulai dari', 'USD 1.85', '/ Pasang']);
+        }
+
+        // Dikosongkan → katalog kembali mengajak bertanya, bukan menampilkan USD 0.00.
+        unset($payload['new_images']);
+        $this->put(route('backoffice.marketing.products.update', $product), ['slug' => $product->slug, 'start_price' => ''] + $payload)->assertSessionHasNoErrors();
+        $this->assertNull($product->fresh()->start_price);
+        $this->get(route('catalog.show', $product->slug))->assertOk()->assertSee('Hubungi Marketing')->assertDontSee('USD 0.00');
+
+        foreach (['0', '-1', '1.855', 'abc'] as $invalid) {
+            $this->put(route('backoffice.marketing.products.update', $product), ['slug' => $product->slug, 'start_price' => $invalid] + $payload)
+                ->assertSessionHasErrors('start_price');
+        }
+    }
+
     public function test_product_validation_messages_are_in_indonesian(): void
     {
         $this->actingAs($this->marketing)

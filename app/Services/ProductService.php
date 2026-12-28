@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\Currency;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
@@ -58,6 +59,9 @@ class ProductService
         try {
             return DB::transaction(function () use ($product, $data, &$storedPaths) {
                 $product->fill(Arr::only($data, self::ATTRIBUTES));
+                if (array_key_exists('start_price', $data)) {
+                    $product->start_price = filled($data['start_price']) ? Currency::Dolar->toMinor($data['start_price']) : null;
+                }
                 $product->specifications = collect($data['specifications'] ?? [])
                     ->mapWithKeys(fn ($row) => [trim($row['key']) => trim($row['value'])])
                     ->all() ?: null;

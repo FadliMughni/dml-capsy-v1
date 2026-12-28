@@ -8,7 +8,8 @@
      data-store-url="{{ route('order-list.store') }}"
      data-catalog-url="{{ route('catalog.index') }}"
      data-wa-number="{{ $salesWhatsApp }}"
-     data-units='@json($units)'>
+     data-units='@json($units)'
+     data-minimums='@json($minimums)'>
 
     <section class="border-b border-slate-800">
         <div class="container-page py-10 sm:py-12">

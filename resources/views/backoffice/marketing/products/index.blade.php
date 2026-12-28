@@ -31,12 +31,13 @@
     <a href="{{ route('backoffice.marketing.products.create') }}" class="rounded-lg bg-red-700 hover:bg-red-800 text-white font-semibold px-4 py-2.5 text-sm text-center">+ Tambah Produk</a>
 </div>
 
-<div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+<div class="relative bg-white rounded-xl border border-slate-200 overflow-x-auto">
     <table class="min-w-full text-sm">
         <thead class="bg-slate-50 text-left text-slate-700">
             <tr>
                 <th scope="col" class="px-4 py-3 font-semibold">Produk</th>
                 <th scope="col" class="px-4 py-3 font-semibold">Kategori</th>
+                <th scope="col" class="px-4 py-3 font-semibold">Harga Awal</th>
                 <th scope="col" class="px-4 py-3 font-semibold text-right">Inquiry</th>
                 <th scope="col" class="px-4 py-3 font-semibold">Status</th>
                 <th scope="col" class="px-4 py-3"><span class="sr-only">Aksi</span></th>
@@ -55,6 +56,7 @@
                         </div>
                     </td>
                     <td class="px-4 py-3">{{ $product->category?->name }}</td>
+                    <td class="px-4 py-3 whitespace-nowrap">{{ $product->start_price ? $product->startPriceLabel().' / '.$product->orderUnit() : 'Belum diisi' }}</td>
                     <td class="px-4 py-3 text-right">{{ $product->inquiries_count }}</td>
                     <td class="px-4 py-3">
                         @if ($product->is_active)
@@ -77,7 +79,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="5" class="px-4 py-10 text-center text-slate-600">Tidak ada produk yang cocok.</td></tr>
+                <tr><td colspan="6" class="px-4 py-10 text-center text-slate-600">Tidak ada produk yang cocok.</td></tr>
             @endforelse
         </tbody>
     </table>

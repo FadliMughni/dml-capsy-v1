@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Enums\Currency;
+use App\Support\MaterialGuide;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use App\Support\MaterialGuide;
 use Illuminate\Support\Collection;
 
 class Product extends Model
@@ -31,6 +32,7 @@ class Product extends Model
         'elongation',
         'standards',
         'min_order',
+        'start_price',
         'image_url',
         'specifications',
         'is_featured',
@@ -45,6 +47,7 @@ class Product extends Model
     protected $casts = [
         'specifications' => 'array',
         'variants' => 'array', // DEPRECATED (Sprint 1). Data sudah dipindah ke tabel product_variants.
+        'start_price' => 'integer', // sen USD per satuan bawaan; null = tanya Marketing
         'is_featured' => 'boolean',
         'is_active' => 'boolean',
     ];
@@ -122,6 +125,62 @@ class Product extends Model
         return 'Pcs';
     }
 
+    /**
+     * Angka minimum pemesanan dalam satuan bawaan: "500 Pasang" → 500, "1 Kontainer / 20.000 Kg" → 20000.
+     * Teks tanpa angka ("MOQ Fleksibel …") berarti tidak ada batas tetap → 1.
+     */
+    public function minOrderQuantity(): int
+    {
+        $text = (string) $this->min_order;
+        $number = '(\d[\d.,]*)';
+
+        // Utamakan angka yang menempel pada satuannya; untuk rentang ("50 - 100 Pcs") pakai angka terkecil.
+        if (! preg_match('/'.$number.'(?:\s*[-–]\s*\d[\d.,]*)?\s*'.preg_quote($this->orderUnit(), '/').'/iu', $text, $match)
+            && ! preg_match('/'.$number.'/', $text, $match)) {
+            return 1;
+        }
+
+        // Titik/koma yang diikuti tepat 3 angka adalah pemisah ribuan; selain itu desimal.
+        $value = preg_replace('/[.,](?=\d{3}(?!\d))/', '', $match[1]);
+
+        return max(1, (int) ceil((float) str_replace(',', '.', $value)));
+    }
+
+    /** Apakah produk punya batas jumlah tetap. Bila ya, satuannya juga tetap agar angkanya bisa dibandingkan. */
+    public function hasFixedMinimum(): bool
+    {
+        return $this->minOrderQuantity() > 1;
+    }
+
+    /** "5.000 Kg" sesuai bahasa aktif. */
+    public function minOrderLabel(): string
+    {
+        $separator = match (app()->getLocale()) {
+            'id' => '.',
+            'ru' => ' ',
+            default => ',',
+        };
+
+        return number_format($this->minOrderQuantity(), 0, '', $separator).' '.__($this->orderUnit());
+    }
+
+    /** Harga awal di katalog, mis. "USD 1.85"; null bila belum diisi Marketing. */
+    public function startPriceLabel(): ?string
+    {
+        return $this->start_price ? Currency::Dolar->format($this->start_price) : null;
+    }
+
+    /** Aturan jumlah untuk JavaScript Daftar Permintaan. */
+    public function minimumPayload(): array
+    {
+        return [
+            'unit' => $this->orderUnit(),
+            'minOrder' => $this->min_order,
+            'minQty' => $this->minOrderQuantity(),
+            'minLabel' => $this->hasFixedMinimum() ? $this->minOrderLabel() : '',
+        ];
+    }
+
     /** Data ringkas produk untuk Daftar Permintaan (disimpan di localStorage pengunjung). */
     public function orderListPayload(): array
     {
@@ -135,8 +194,7 @@ class Product extends Model
             'image' => $this->displayImageUrl(),
             'category' => $this->category?->name,
             'material' => $this->material,
-            'unit' => $this->orderUnit(),
-            'minOrder' => $this->min_order,
+            ...$this->minimumPayload(),
             'sizes' => $variants->where('type', 'ukuran')->pluck('value')->values()->all(),
             'variants' => $variants->where('type', '!=', 'ukuran')->pluck('value')->values()->all(),
         ];

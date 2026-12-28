@@ -3,8 +3,10 @@
 namespace App\Http\Requests;
 
 use App\Models\InquiryItem;
+use App\Models\Product;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /** Validasi kiriman Daftar Permintaan (Letter of Interest). Semua data kontak opsional. */
 class StoreOrderListRequest extends FormRequest
@@ -30,6 +32,36 @@ class StoreOrderListRequest extends FormRequest
             'items.*.variant' => ['nullable', 'string', 'max:150'],
             'items.*.notes' => ['nullable', 'string', 'max:1000'],
         ];
+    }
+
+    /** Jumlah produk katalog tidak boleh di bawah minimum pemesanannya (produk custom: minimal 1). */
+    public function after(): array
+    {
+        return [function (Validator $validator) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $items = collect($validator->getData()['items']);
+            $products = Product::active()
+                ->whereIn('id', $items->pluck('product_id')->filter())
+                ->get(['id', 'name', 'min_order'])
+                ->keyBy('id');
+
+            foreach ($items as $i => $row) {
+                $product = $products->get($row['product_id'] ?? null);
+
+                if (! $product?->hasFixedMinimum()) {
+                    continue;
+                }
+
+                if (($row['unit'] ?? $product->orderUnit()) !== $product->orderUnit()) {
+                    $validator->errors()->add("items.$i.unit", __('Satuan :name harus :unit.', ['name' => $product->name, 'unit' => __($product->orderUnit())]));
+                } elseif ((int) $row['quantity'] < $product->minOrderQuantity()) {
+                    $validator->errors()->add("items.$i.quantity", __('Jumlah :name minimal :min.', ['name' => $product->name, 'min' => $product->minOrderLabel()]));
+                }
+            }
+        }];
     }
 
     public function messages(): array

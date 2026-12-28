@@ -26,6 +26,8 @@ class OrderListController extends Controller
     {
         return view('pages.order-list', [
             'units' => InquiryItem::UNITS,
+            // Aturan jumlah terbaru: daftar yang tersimpan lama di browser ikut disesuaikan.
+            'minimums' => Product::active()->get(['id', 'min_order'])->mapWithKeys(fn (Product $p) => [$p->id => $p->minimumPayload()]),
             'salesWhatsApp' => CompanyProfile::current()->whatsappNumber(),
             // Member yang login: kolom kontak terisi otomatis dan LOI tersimpan di Member Portal.
             'member' => auth()->user()?->isMember() ? auth()->user() : null,

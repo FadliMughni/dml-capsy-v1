@@ -52,12 +52,12 @@ class OrderSeeder extends Seeder
 
         $scenarios = [
             // [hari lalu, status akhir, status pembayaran khusus, [[indeks produk, jumlah, harga]], tujuan, indent]
-            [70, OrderStatus::Selesai, null, [[0, 800, 178], [1, 400, 195]], $sea, false],
+            [70, OrderStatus::Selesai, null, [[0, 800, 178], [1, 500, 195]], $sea, false],
             [40, OrderStatus::Selesai, null, [[2, 1500, 60]], $air, false],
-            [26, OrderStatus::Dibatalkan, null, [[3, 60, 1160]], $sea, false],
+            [26, OrderStatus::Dibatalkan, null, [[3, 100, 1160]], $sea, false],
             [18, OrderStatus::Diterima, null, [[5, 700, 78]], $sea, false],
             [14, OrderStatus::DalamPengiriman, null, [[4, 300, 263], [5, 300, 78]], $sea, false],
-            [11, OrderStatus::SiapDikirim, null, [[8, 120, 1030]], $sea, false],
+            [11, OrderStatus::SiapDikirim, null, [[8, 300, 1030]], $sea, false],
             [9, OrderStatus::DalamProduksi, null, [[6, 1000, 69]], $sea, true],
             [6, OrderStatus::PembayaranTerkonfirmasi, null, [[9, 50, 1310]], $air, false],
             [5, OrderStatus::MenungguPembayaran, PaymentStatus::MenungguVerifikasi, [[7, 250, 403]], $sea, false],
@@ -72,7 +72,7 @@ class OrderSeeder extends Seeder
         }
 
         // Inquiry member yang sudah diverifikasi Gudang → Marketing bisa langsung "Konversi menjadi Pesanan".
-        $this->makeInquiry(CarbonImmutable::now()->subHours(20), [[3, 40], [7, 120]], InquiryStatus::Ditindaklanjuti, 'LOI-DEMO-M01');
+        $this->makeInquiry(CarbonImmutable::now()->subHours(20), [[3, 100], [7, 120]], InquiryStatus::Ditindaklanjuti, 'LOI-DEMO-M01');
         // Bahan tidak tersedia → konversi hanya sebagai indent (FR-19).
         $this->makeInquiry(CarbonImmutable::now()->subHours(10), [[4, 900]], InquiryStatus::TidakTersedia, 'LOI-DEMO-M02', VerificationResult::TidakTersedia);
         // Inquiry baru → tampil "Inquiry Baru" di Member Portal.

@@ -44,8 +44,33 @@ export function findByProduct(productId) {
     return read().find((item) => item.productId === productId) || null;
 }
 
+/** Jumlah terkecil yang boleh dipesan untuk satu baris (produk custom: 1). */
+export function minimumOf(item) {
+    return Math.max(1, parseInt(item?.minQty, 10) || 1);
+}
+
+/**
+ * Terapkan aturan minimum terbaru dari server ke daftar yang sudah tersimpan di browser.
+ * Kembalikan uid baris yang jumlahnya dinaikkan.
+ */
+export function applyMinimums(minimums) {
+    const raised = [];
+    const items = read().map((item) => {
+        const rule = minimums[item.productId];
+        if (!rule) return item;
+        const next = { ...item, ...rule, unit: rule.minQty > 1 ? rule.unit : item.unit };
+        if (!(next.quantity >= rule.minQty)) {
+            next.quantity = rule.minQty;
+            raised.push(item.uid);
+        }
+        return next;
+    });
+    write(items, 'sync');
+    return raised;
+}
+
 /** Tambah produk katalog. Kembalikan item baru, atau null bila produk sudah ada. */
-export function addProduct(product, { quantity = 1, size = '' } = {}) {
+export function addProduct(product, { quantity = 0, size = '' } = {}) {
     const items = read();
     if (items.some((item) => item.productId === product.id)) {
         return null;
@@ -60,10 +85,12 @@ export function addProduct(product, { quantity = 1, size = '' } = {}) {
         category: product.category || '',
         material: product.material || '',
         minOrder: product.minOrder || '',
+        minQty: minimumOf(product),
+        minLabel: product.minLabel || '',
         sizes: product.sizes || [],
         variants: product.variants || [],
         unit: product.unit || 'Pcs',
-        quantity: Math.max(1, parseInt(quantity, 10) || 1),
+        quantity: Math.max(minimumOf(product), parseInt(quantity, 10) || 0),
         size: size || '',
         variant: '',
         notes: '',

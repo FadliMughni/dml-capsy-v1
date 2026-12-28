@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\InquiryStatus;
 use App\Models\Inquiry;
+use App\Models\InquiryItem;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,12 +23,13 @@ class OrderListTest extends TestCase
 
     public function test_guest_can_submit_multi_product_order_list_without_contact_data(): void
     {
-        [$sole, $seal] = Product::active()->orderBy('id')->take(2)->get()->all();
+        $sole = Product::where('slug', 'rubber-outsole-retro-sneakers')->firstOrFail();
+        $seal = Product::where('slug', 'industrial-heavy-duty-rubber-seals')->firstOrFail();
 
         $response = $this->postJson(route('order-list.store'), [
             'items' => [
                 ['product_id' => $sole->id, 'quantity' => 500, 'unit' => 'Pasang', 'size' => 'Size 41 - 42', 'variant' => 'Brown Gum', 'notes' => 'Kirim bertahap'],
-                ['product_id' => $seal->id, 'quantity' => 2, 'unit' => 'Pcs', 'name' => 'Nama palsu dari browser'],
+                ['product_id' => $seal->id, 'quantity' => 100, 'unit' => 'Pcs', 'name' => 'Nama palsu dari browser'],
                 ['product_id' => null, 'name' => 'Karet peredam mesin 80 mm', 'quantity' => 30, 'unit' => 'Pcs'],
             ],
         ]);
@@ -47,7 +49,7 @@ class OrderListTest extends TestCase
         $this->assertSame('Karet peredam mesin 80 mm', $inquiry->items[2]->product_name);
 
         // Kolom ringkasan untuk backoffice Sprint 2.
-        $this->assertSame(532, $inquiry->quantity);
+        $this->assertSame(630, $inquiry->quantity);
         $this->assertStringContainsString('+ 2 produk lain', $inquiry->product_name);
 
         // Pesan WhatsApp berisi nomor LOI dan seluruh produk.
@@ -74,7 +76,7 @@ class OrderListTest extends TestCase
             'name' => 'Budi Santoso',
             'company' => 'PT Maju Jaya',
             'email' => 'budi@majujaya.co.id',
-            'items' => [['product_id' => $product->id, 'quantity' => 10]],
+            'items' => [['product_id' => $product->id, 'quantity' => $product->minOrderQuantity()]],
         ])->assertCreated();
 
         $inquiry = Inquiry::latest('id')->first();
@@ -87,7 +89,7 @@ class OrderListTest extends TestCase
     public function test_loi_numbers_increment_per_day(): void
     {
         $product = Product::active()->first();
-        $payload = ['items' => [['product_id' => $product->id, 'quantity' => 1]]];
+        $payload = ['items' => [['product_id' => $product->id, 'quantity' => $product->minOrderQuantity()]]];
 
         $first = $this->postJson(route('order-list.store'), $payload)->json('number');
         $second = $this->postJson(route('order-list.store'), $payload)->json('number');
@@ -116,12 +118,64 @@ class OrderListTest extends TestCase
         $this->assertSame(0, Inquiry::where('inquiry_number', 'like', 'LOI-%')->where('inquiry_number', 'not like', 'LOI-DEMO-%')->count());
     }
 
+    public function test_catalog_quantity_cannot_be_below_minimum_order(): void
+    {
+        $mudguard = Product::where('min_order', '50 Pcs')->firstOrFail();
+        $send = fn (array $item) => $this->postJson(route('order-list.store'), ['items' => [['product_id' => $mudguard->id] + $item]]);
+
+        $send(['quantity' => 1])->assertUnprocessable()
+            ->assertJsonValidationErrors(['items.0.quantity' => "Jumlah {$mudguard->name} minimal 50 Pcs."]);
+        $send(['quantity' => 49, 'unit' => 'Pcs'])->assertUnprocessable()->assertJsonValidationErrors('items.0.quantity');
+        // Ganti satuan tidak boleh dipakai untuk melewati minimum.
+        $send(['quantity' => 50, 'unit' => 'Set'])->assertUnprocessable()->assertJsonValidationErrors('items.0.unit');
+        $send(['quantity' => 50, 'unit' => 'Pcs'])->assertCreated();
+
+        // Produk custom dan produk dengan minimum fleksibel tetap boleh mulai dari 1.
+        $flexible = Product::where('min_order', 'MOQ Fleksibel Sesuai Cetakan')->firstOrFail();
+        $this->postJson(route('order-list.store'), ['items' => [
+            ['product_id' => $flexible->id, 'quantity' => 1, 'unit' => 'Set'],
+            ['name' => 'Gasket custom', 'quantity' => 1],
+        ]])->assertCreated();
+    }
+
+    public function test_minimum_order_text_is_read_correctly(): void
+    {
+        foreach ([
+            '500 Pasang' => [500, 'Pasang'], '5.000 Kg' => [5000, 'Kg'], '1 Kontainer / 20.000 Kg' => [20000, 'Kg'],
+            '1,000 Pcs' => [1000, 'Pcs'], '50 - 100 Pcs' => [50, 'Pcs'], '2,5 Kg' => [3, 'Kg'], '75' => [75, 'Pcs'],
+            '1.000.000 Pcs' => [1000000, 'Pcs'], 'MOQ Fleksibel Sesuai Cetakan' => [1, 'Pcs'], '' => [1, 'Pcs'],
+        ] as $text => [$quantity, $unit]) {
+            $product = new Product(['min_order' => (string) $text]);
+            $this->assertSame([$quantity, $unit], [$product->minOrderQuantity(), $product->orderUnit()], "Teks: $text");
+        }
+    }
+
+    public function test_detail_and_list_pages_start_from_minimum_order(): void
+    {
+        $mudguard = Product::where('min_order', '50 Pcs')->firstOrFail();
+
+        $this->get(route('catalog.show', $mudguard->slug))->assertOk()
+            ->assertSee('min="50" step="1" value="50"', false)
+            ->assertSee('Min. pemesanan katalog: 50 Pcs');
+        $this->get(route('order-list.index'))->assertOk()->assertSee('data-minimums', false)->assertSee('"minQty":50', false);
+    }
+
+    /** Data contoh harus mengikuti aturan yang sama dengan pengunjung. */
+    public function test_demo_data_respects_minimum_order(): void
+    {
+        $items = InquiryItem::with('product')->whereNotNull('product_id')->get();
+        $this->assertNotEmpty($items);
+        foreach ($items as $item) {
+            $this->assertGreaterThanOrEqual($item->product->minOrderQuantity(), $item->quantity, $item->product_name);
+        }
+    }
+
     public function test_marketing_sees_loi_items_in_backoffice(): void
     {
         $product = Product::active()->first();
         $number = $this->postJson(route('order-list.store'), [
             'items' => [
-                ['product_id' => $product->id, 'quantity' => 100],
+                ['product_id' => $product->id, 'quantity' => $product->minOrderQuantity()],
                 ['name' => 'Gasket custom 300 mm', 'quantity' => 5],
             ],
         ])->json('number');

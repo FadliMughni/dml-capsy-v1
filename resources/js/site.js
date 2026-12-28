@@ -39,11 +39,27 @@ function refreshAddButtons() {
     });
 }
 
+/** Kolom jumlah di halaman Detail: naikkan ke minimum pemesanan dan beri tahu pengunjung. */
+function enforceMinimum(input) {
+    const min = Math.max(1, parseInt(input.min, 10) || 1);
+    const value = parseInt(input.value, 10);
+    input.value = String(Math.max(min, value || min));
+    if (value >= min) return;
+    const hint = document.getElementById(input.getAttribute('aria-describedby'));
+    if (!hint) return;
+    hint.textContent = t('Jumlah minimal :min — otomatis diubah ke :min.', { min: input.dataset.minLabel || min });
+    hint.classList.add('text-amber-400');
+}
+
+document.addEventListener('change', (event) => {
+    if (event.target.matches?.('input[data-min-label]')) enforceMinimum(event.target);
+});
+
 function readOptions(button) {
     const qtyInput = button.dataset.quantityInput ? document.querySelector(button.dataset.quantityInput) : null;
     const sizeInput = button.dataset.sizeInput ? document.querySelector(button.dataset.sizeInput) : null;
-    const quantity = Math.max(1, parseInt(qtyInput?.value, 10) || 1);
-    if (qtyInput) qtyInput.value = String(quantity); // jumlah minimal 1 (error prevention)
+    if (qtyInput) enforceMinimum(qtyInput);
+    const quantity = parseInt(qtyInput?.value, 10) || 0; // 0 = pakai minimum produk
     return { quantity, size: sizeInput?.value || '' };
 }
 

@@ -131,7 +131,7 @@ class MemberPortalTest extends TestCase
 
         // LOI dari Daftar Permintaan oleh member yang login → tersimpan & tertaut, kontak terisi dari profil.
         $this->actingAs($this->member)->postJson(route('order-list.store'), [
-            'items' => [['product_id' => $product->id, 'quantity' => 100, 'unit' => 'Pcs']],
+            'items' => [['product_id' => $product->id, 'quantity' => 500, 'unit' => 'Pasang']],
         ])->assertCreated();
         $inquiry = Inquiry::latest('id')->firstOrFail();
         $this->assertSame($this->member->id, $inquiry->user_id);

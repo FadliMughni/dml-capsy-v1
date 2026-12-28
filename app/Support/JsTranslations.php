@@ -47,7 +47,7 @@ final class JsTranslations
         'Catatan',
         'Contoh: butuh sertifikat uji, kirim bertahap, sesuai sampel',
         ':count produk',
-        'Jumlah minimal 1 — otomatis diubah ke 1.',
+        'Jumlah minimal :min — otomatis diubah ke :min.',
         ':name dihapus dari daftar.',
         'Kosongkan Daftar Permintaan? :count produk akan dihapus dari daftar.',
         'Daftar Permintaan dikosongkan.',

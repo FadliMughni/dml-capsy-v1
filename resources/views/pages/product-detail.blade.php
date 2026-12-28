@@ -66,6 +66,10 @@
                 <p class="text-sm font-semibold text-slate-400">{{ $product->category->name }}</p>
                 <h1 class="mt-1 text-2xl font-extrabold leading-snug tracking-tight text-white sm:text-4xl">{{ $product->name }}</h1>
                 <x-material-tags :product="$product" class="mt-4" />
+                <x-product-price :product="$product" large class="mt-5" />
+                <p class="mt-1 text-xs text-slate-400">{{ $product->start_price
+                    ? __('Harga awal untuk ekspor (FOB/FCA), belum termasuk ongkos kirim. Harga akhir disepakati bersama Tim Marketing sesuai jumlah dan spesifikasi.')
+                    : __('Harga menyesuaikan jumlah dan spesifikasi. Kirim Daftar Permintaan untuk mendapat penawaran dari Tim Marketing.') }}</p>
                 <p class="mt-5 leading-relaxed text-slate-300">{{ $product->description ?: $product->short_description }}</p>
 
                 <dl class="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-slate-800 py-5 text-sm sm:grid-cols-4">
@@ -79,7 +83,9 @@
                 <div class="mt-6 grid gap-4 sm:grid-cols-2">
                     <div>
                         <label for="order-qty" class="label">{{ __('Jumlah') }} ({{ __($product->orderUnit()) }})</label>
-                        <input id="order-qty" type="number" inputmode="numeric" min="1" step="1" value="1" class="field">
+                        <input id="order-qty" type="number" inputmode="numeric" min="{{ $product->minOrderQuantity() }}" step="1" value="{{ $product->minOrderQuantity() }}" class="field"
+                               data-min-label="{{ $product->hasFixedMinimum() ? $product->minOrderLabel() : 1 }}" aria-describedby="order-qty-hint">
+                        <p id="order-qty-hint" class="mt-1 text-xs text-slate-500" aria-live="polite">{{ $product->min_order ? __('Min. pemesanan katalog: :value', ['value' => $product->min_order]) : __('Minimal 1') }}</p>
                     </div>
                     @if ($sizes->isNotEmpty())
                         <div>

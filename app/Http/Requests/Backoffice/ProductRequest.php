@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Backoffice;
 
+use App\Enums\Currency;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use Illuminate\Foundation\Http\FormRequest;
@@ -69,6 +70,7 @@ class ProductRequest extends FormRequest
             'elongation' => ['nullable', 'string', 'max:100'],
             'standards' => ['nullable', 'string', 'max:200'],
             'min_order' => ['nullable', 'string', 'max:100'],
+            'start_price' => ['nullable', ...Currency::Dolar->rules()],
             'is_featured' => ['boolean'],
             'is_active' => ['boolean'],
 
@@ -99,6 +101,10 @@ class ProductRequest extends FormRequest
             'name.max' => 'Nama produk maksimal 200 karakter.',
             'slug.unique' => 'Slug/URL produk sudah dipakai produk lain. Ubah nama atau slug.',
             'slug.alpha_dash' => 'Slug hanya boleh berisi huruf, angka, dan tanda hubung.',
+            'start_price.numeric' => 'Harga awal harus berupa angka dalam USD. Contoh: 1.85',
+            'start_price.decimal' => 'Harga awal paling banyak dua angka di belakang titik. Contoh: 1.85',
+            'start_price.min' => 'Harga awal minimal '.Currency::Dolar->format(1).'. Kosongkan bila belum ada harga.',
+            'start_price.max' => 'Harga awal terlalu besar.',
             'specifications.*.key.required' => 'Nama spesifikasi wajib diisi.',
             'specifications.*.key.distinct' => 'Nama spesifikasi tidak boleh duplikat.',
             'specifications.*.value.required' => 'Nilai spesifikasi wajib diisi.',

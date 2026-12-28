@@ -33,6 +33,10 @@ if (root) {
         return `<datalist id="${id}">${options.map((o) => `<option value="${esc(o)}"></option>`).join('')}</datalist>`;
     }
 
+    function qtyHint(item) {
+        return item.minOrder ? t('Min. pemesanan katalog: :value', { value: item.minOrder }) : t('Minimal 1');
+    }
+
     function itemTemplate(item, index) {
         const id = `item-${item.uid}`;
         const title = item.custom
@@ -53,7 +57,8 @@ if (root) {
             : `<a href="${esc(item.url)}" class="text-base font-bold text-white hover:text-red-400">${esc(item.name)}</a>`;
 
         const meta = [item.custom ? t('Produk custom') : item.category, item.material].filter(Boolean).map((m) => `<span class="tag">${esc(m)}</span>`).join(' ');
-        const unitOptions = [...new Set([item.unit, ...units])].map((u) => `<option value="${esc(u)}" ${u === item.unit ? 'selected' : ''}>${esc(t(u))}</option>`).join('');
+        // Produk dengan minimum tetap hanya memakai satuan katalog, supaya angkanya bisa dibandingkan.
+        const unitOptions = (store.minimumOf(item) > 1 ? [item.unit] : [...new Set([item.unit, ...units])]).map((u) => `<option value="${esc(u)}" ${u === item.unit ? 'selected' : ''}>${esc(t(u))}</option>`).join('');
 
         return `
         <li class="grid gap-4 py-6 sm:grid-cols-[5rem_1fr]" data-uid="${esc(item.uid)}">
@@ -75,14 +80,14 @@ if (root) {
                         <div class="flex gap-2">
                             <div class="flex flex-1 items-stretch overflow-hidden rounded-lg border border-slate-700 bg-slate-950 focus-within:border-red-500">
                                 <button type="button" class="px-3 text-lg font-bold text-slate-300 hover:bg-slate-800" data-step="-1" aria-label="${t('Kurangi jumlah')}">−</button>
-                                <input id="${id}-qty" type="number" inputmode="numeric" min="1" step="1" value="${esc(item.quantity)}"
+                                <input id="${id}-qty" type="number" inputmode="numeric" min="${store.minimumOf(item)}" step="1" value="${esc(item.quantity)}"
                                        class="w-full min-w-0 bg-transparent px-2 py-2.5 text-center text-sm font-bold text-white outline-none" data-field="quantity">
                                 <button type="button" class="px-3 text-lg font-bold text-slate-300 hover:bg-slate-800" data-step="1" aria-label="${t('Tambah jumlah')}">+</button>
                             </div>
                             <label class="sr-only" for="${id}-unit">${t('Satuan')}</label>
                             <select id="${id}-unit" class="field w-28" data-field="unit">${unitOptions}</select>
                         </div>
-                        <p class="mt-1 text-xs text-slate-500" data-qty-hint>${item.minOrder ? esc(t('Min. pemesanan katalog: :value', { value: item.minOrder })) : t('Minimal 1')}</p>
+                        <p class="mt-1 text-xs text-slate-500" data-qty-hint>${esc(qtyHint(item))}</p>
                     </div>
                     <div>
                         <label class="label" for="${id}-size">${t('Ukuran')} <span class="font-normal text-slate-500">${t('(opsional)')}</span></label>
@@ -124,13 +129,17 @@ if (root) {
         return el.closest('[data-uid]')?.dataset.uid;
     }
 
+    function itemOf(uid) {
+        return store.getItems().find((item) => item.uid === uid);
+    }
+
     listEl.addEventListener('input', (event) => {
         const field = event.target.dataset.field;
         if (!field) return;
         const uid = itemUidOf(event.target);
         if (field === 'quantity') {
             const value = parseInt(event.target.value, 10);
-            if (value >= 1) store.updateItem(uid, { quantity: value });
+            if (value >= store.minimumOf(itemOf(uid))) store.updateItem(uid, { quantity: value });
             return;
         }
         store.updateItem(uid, { [field]: event.target.value });
@@ -145,24 +154,32 @@ if (root) {
     });
 
     function normalizeQuantity(input) {
+        const item = itemOf(itemUidOf(input));
+        const min = store.minimumOf(item);
         const value = parseInt(input.value, 10);
-        const hint = input.closest('li').querySelector('[data-qty-hint]');
-        if (!(value >= 1)) {
-            input.value = '1';
-            hint.textContent = t('Jumlah minimal 1 — otomatis diubah ke 1.');
-            hint.classList.add('text-amber-400');
-        } else {
-            input.value = String(value);
+        const quantity = Math.max(min, value || min);
+        input.value = String(quantity);
+        if (value >= min) {
+            const hint = input.closest('li').querySelector('[data-qty-hint]');
+            hint.textContent = qtyHint(item);
             hint.classList.remove('text-amber-400');
+        } else {
+            showRaised(input, item);
         }
-        store.updateItem(itemUidOf(input), { quantity: Math.max(1, value || 1) });
+        store.updateItem(item.uid, { quantity });
+    }
+
+    function showRaised(input, item) {
+        const hint = input.closest('li').querySelector('[data-qty-hint]');
+        hint.textContent = t('Jumlah minimal :min — otomatis diubah ke :min.', { min: item.minLabel || store.minimumOf(item) });
+        hint.classList.add('text-amber-400');
     }
 
     listEl.addEventListener('click', (event) => {
         const stepBtn = event.target.closest('[data-step]');
         if (stepBtn) {
             const input = stepBtn.parentElement.querySelector('[data-field="quantity"]');
-            input.value = String(Math.max(1, (parseInt(input.value, 10) || 1) + Number(stepBtn.dataset.step)));
+            input.value = String((parseInt(input.value, 10) || 0) + Number(stepBtn.dataset.step));
             normalizeQuantity(input);
             return;
         }
@@ -300,7 +317,7 @@ if (root) {
         const items = store.getItems().map((item) => ({
             product_id: item.productId,
             name: item.custom ? item.name.trim() : item.name,
-            quantity: Math.max(1, parseInt(item.quantity, 10) || 1),
+            quantity: Math.max(store.minimumOf(item), parseInt(item.quantity, 10) || 0),
             unit: item.unit,
             size: item.size,
             variant: item.variant,
@@ -356,5 +373,11 @@ if (root) {
 
     contactForm.addEventListener('submit', (event) => { event.preventDefault(); sendButton.click(); });
 
+    // Daftar lama di browser bisa berisi jumlah di bawah minimum: sesuaikan lalu beri tahu di barisnya.
+    const raised = store.applyMinimums(JSON.parse(root.dataset.minimums || '{}'));
     render();
+    raised.forEach((uid) => {
+        const input = listEl.querySelector(`[data-uid="${uid}"] [data-field="quantity"]`);
+        if (input) showRaised(input, itemOf(uid));
+    });
 }
