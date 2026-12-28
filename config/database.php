@@ -3,6 +3,12 @@
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
+// Boleh berupa path relatif terhadap folder proyek, mis. database/certs/isrg-root-x1.pem
+$mysqlSslCa = env('MYSQL_ATTR_SSL_CA');
+if ($mysqlSslCa && is_file(base_path($mysqlSslCa))) {
+    $mysqlSslCa = base_path($mysqlSslCa);
+}
+
 return [
 
     /*
@@ -60,7 +66,7 @@ return [
             'strict' => true,
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                (PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
+                (PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => $mysqlSslCa,
             ]) : [],
         ],
 

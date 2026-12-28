@@ -10,8 +10,9 @@
  *    saat instance baru menyala. Migration TIDAK dijalankan di Vercel karena SQLite di runtime
  *    vercel-php masih versi 3.7.17 (Laravel 12 butuh >= 3.35 untuk mengubah tabel).
  *    Data yang diinput pengunjung bisa hilang sewaktu-waktu.
- *  - mode PRODUKSI: isi DB_CONNECTION/DB_HOST/... (MySQL/PostgreSQL online) di Environment
- *    Variables Vercel; blok SQLite di bawah otomatis dilewati.
+ *  - mode MYSQL: isi DB_CONNECTION=mysql, DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD
+ *    dan MYSQL_ATTR_SSL_CA di Environment Variables Vercel; blok SQLite di bawah otomatis dilewati.
+ *    Jangan tulis DB_* di vercel.json supaya tidak bertabrakan dengan nilai tersebut.
  *
  * Membuat ulang database demo (jalankan di komputer lokal setelah mengubah migration/seeder):
  *   Remove-Item database/demo/demo.sqlite; New-Item database/demo/demo.sqlite
@@ -30,6 +31,13 @@ if (! is_dir($viewPath)) {
 $connection = getenv('DB_CONNECTION') ?: 'sqlite';
 $sqlitePath = getenv('DB_DATABASE') ?: '/tmp/database.sqlite';
 $demoDatabase = __DIR__.'/../database/demo/demo.sqlite';
+
+if ($connection === 'sqlite') {
+    foreach (['DB_CONNECTION' => $connection, 'DB_DATABASE' => $sqlitePath] as $key => $value) {
+        putenv("$key=$value");
+        $_ENV[$key] = $_SERVER[$key] = $value;
+    }
+}
 
 if ($connection === 'sqlite' && ! file_exists($sqlitePath)) {
     if (is_file($demoDatabase)) {
