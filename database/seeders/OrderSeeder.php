@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Enums\InquiryStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\ShipmentMode;
 use App\Enums\UserRole;
 use App\Enums\VerificationResult;
 use App\Models\Inquiry;
@@ -18,8 +19,9 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
 
 /**
- * Data demo alur pesanan sesuai Tabel 2 laporan untuk akun member@dml.test:
- * satu pesanan di (hampir) setiap status + inquiry yang belum dikonversi.
+ * Data demo alur pesanan sesuai Tabel 2 laporan untuk akun member@dml.test (pembeli di Vietnam):
+ * satu pesanan di (hampir) setiap status + inquiry yang belum dikonversi. Akun buyer@dml.test: tujuan Jerman dan Jepang.
+ * Semua pesanan ekspor FOB/FCA dalam USD; harga ditulis dalam sen dan ongkir tidak ditagihkan.
  */
 class OrderSeeder extends Seeder
 {
@@ -44,26 +46,29 @@ class OrderSeeder extends Seeder
         $this->gudang = User::role(UserRole::Gudang)->where('email', 'gudang@dml.test')->firstOrFail();
         $this->products = Product::active()->orderBy('id')->get();
 
-        $address = "Kawasan Industri Jababeka II, Jl. Industri Selatan 5 Blok RR No. 3\nCikarang, Bekasi, Jawa Barat 17530";
+        $sea = ['shipment_mode' => ShipmentMode::Laut, 'shipping_address' => 'Contoh Industrial Park, Lot 7, Road No. 3', 'destination_country' => 'VN',
+            'destination_city' => 'Binh Duong', 'destination_postal_code' => '75000', 'destination_port' => 'Cat Lai Port, Ho Chi Minh City'];
+        $air = ['shipment_mode' => ShipmentMode::Udara, 'destination_port' => 'Tan Son Nhat (SGN)'] + $sea;
 
         $scenarios = [
-            // [hari lalu, status akhir, status pembayaran khusus, [[indeks produk, jumlah, harga]], ongkir, indent]
-            [70, OrderStatus::Selesai, null, [[0, 800, 28500], [1, 400, 31000]], 450000, false],
-            [40, OrderStatus::Selesai, null, [[2, 1500, 9500]], 275000, false],
-            [26, OrderStatus::Dibatalkan, null, [[3, 60, 185000]], 350000, false],
-            [18, OrderStatus::Diterima, null, [[5, 700, 12500]], 250000, false],
-            [14, OrderStatus::DalamPengiriman, null, [[4, 300, 42000], [5, 300, 12500]], 300000, false],
-            [11, OrderStatus::SiapDikirim, null, [[8, 120, 165000]], 400000, false],
-            [9, OrderStatus::DalamProduksi, null, [[6, 1000, 11000]], 0, true],
-            [6, OrderStatus::PembayaranTerkonfirmasi, null, [[9, 50, 210000]], 200000, false],
-            [5, OrderStatus::MenungguPembayaran, PaymentStatus::MenungguVerifikasi, [[7, 250, 64500]], 225000, false],
-            [4, OrderStatus::MenungguPembayaran, PaymentStatus::BelumDibayar, [[1, 600, 30500]], 250000, false],
-            [2, OrderStatus::Terkonfirmasi, null, [[2, 800, 9500]], 150000, false],
-            [1, OrderStatus::MenungguKonfirmasi, null, [[0, 1200, 27500], [2, 500, 9500], [5, 200, 12500]], 400000, false],
+            // [hari lalu, status akhir, status pembayaran khusus, [[indeks produk, jumlah, harga]], tujuan, indent]
+            [70, OrderStatus::Selesai, null, [[0, 800, 178], [1, 400, 195]], $sea, false],
+            [40, OrderStatus::Selesai, null, [[2, 1500, 60]], $air, false],
+            [26, OrderStatus::Dibatalkan, null, [[3, 60, 1160]], $sea, false],
+            [18, OrderStatus::Diterima, null, [[5, 700, 78]], $sea, false],
+            [14, OrderStatus::DalamPengiriman, null, [[4, 300, 263], [5, 300, 78]], $sea, false],
+            [11, OrderStatus::SiapDikirim, null, [[8, 120, 1030]], $sea, false],
+            [9, OrderStatus::DalamProduksi, null, [[6, 1000, 69]], $sea, true],
+            [6, OrderStatus::PembayaranTerkonfirmasi, null, [[9, 50, 1310]], $air, false],
+            [5, OrderStatus::MenungguPembayaran, PaymentStatus::MenungguVerifikasi, [[7, 250, 403]], $sea, false],
+            [4, OrderStatus::MenungguPembayaran, PaymentStatus::BelumDibayar, [[1, 600, 191]], $sea, false],
+            [2, OrderStatus::Terkonfirmasi, null, [[2, 800, 60]], $air, false],
+            [1, OrderStatus::MenungguKonfirmasi, null, [[0, 1200, 172], [2, 500, 60], [5, 200, 78]], $sea, false],
+            [1, OrderStatus::MenungguKonfirmasi, null, [[1, 1000, 195], [2, 2000, 60]], $sea, false],
         ];
 
-        foreach ($scenarios as $n => [$daysAgo, $final, $payment, $lines, $shipping, $indent]) {
-            $this->makeOrder($n + 1, CarbonImmutable::now()->subDays($daysAgo)->setTime(9, 30), $final, $payment, $lines, $shipping, $indent, $address);
+        foreach ($scenarios as $n => [$daysAgo, $final, $payment, $lines, $destination, $indent]) {
+            $this->makeOrder($n + 1, CarbonImmutable::now()->subDays($daysAgo)->setTime(9, 30), $final, $payment, $lines, $destination, $indent);
         }
 
         // Inquiry member yang sudah diverifikasi Gudang → Marketing bisa langsung "Konversi menjadi Pesanan".
@@ -72,9 +77,24 @@ class OrderSeeder extends Seeder
         $this->makeInquiry(CarbonImmutable::now()->subHours(10), [[4, 900]], InquiryStatus::TidakTersedia, 'LOI-DEMO-M02', VerificationResult::TidakTersedia);
         // Inquiry baru → tampil "Inquiry Baru" di Member Portal.
         $this->makeInquiry(CarbonImmutable::now()->subHours(3), [[6, 2500]], InquiryStatus::Baru, 'LOI-DEMO-M03');
+
+        $this->seedBuyerOrders();
     }
 
-    private function makeOrder(int $seq, CarbonImmutable $at, OrderStatus $final, ?PaymentStatus $payment, array $lines, int $shipping, bool $indent, string $address): void
+    /** Akun buyer@dml.test: kapal, pesawat, dan pesanan yang alamatnya belum diisi. */
+    private function seedBuyerOrders(): void
+    {
+        $this->member = User::where('email', 'buyer@dml.test')->firstOrFail();
+        $sea = ['shipment_mode' => ShipmentMode::Laut, 'destination_country' => 'DE'];
+
+        $this->makeOrder(14, CarbonImmutable::now()->subDays(24)->setTime(9, 30), OrderStatus::DalamPengiriman, null, [[1, 5000, 195]],
+            $sea + ['shipping_address' => 'Beispielstraße 12, Lagerhalle 3', 'destination_city' => 'Hamburg', 'destination_postal_code' => '20095', 'destination_port' => 'Port of Hamburg']);
+        $this->makeOrder(15, CarbonImmutable::now()->subDays(12)->setTime(9, 30), OrderStatus::DalamPengiriman, null, [[2, 900, 62]],
+            ['shipment_mode' => ShipmentMode::Udara, 'shipping_address' => '1-2-3 Contoh-cho, Minato-ku', 'destination_country' => 'JP', 'destination_city' => 'Tokyo', 'destination_postal_code' => '105-0000', 'destination_port' => 'Narita (NRT)']);
+        $this->makeOrder(16, CarbonImmutable::now()->subDay()->setTime(9, 30), OrderStatus::MenungguKonfirmasi, null, [[0, 3000, 175]], $sea);
+    }
+
+    private function makeOrder(int $seq, CarbonImmutable $at, OrderStatus $final, ?PaymentStatus $payment, array $lines, array $destination, bool $indent = false): void
     {
         $inquiry = $this->makeInquiry($at->subDays(2), array_map(fn ($l) => [$l[0], $l[1]], $lines), InquiryStatus::Ditindaklanjuti,
             sprintf('LOI-DEMO-%02d', $seq), $indent ? VerificationResult::TidakTersedia : VerificationResult::Tersedia);
@@ -96,6 +116,7 @@ class OrderSeeder extends Seeder
         });
         $subtotal = (int) $items->sum('line_total');
 
+        // Teks yang diketik Marketing untuk pembeli memakai bahasa Inggris.
         $order = Order::create([
             'order_number' => 'PO-'.$at->format('Ymd').'-'.str_pad((string) $seq, 4, '0', STR_PAD_LEFT),
             'user_id' => $this->member->id,
@@ -104,13 +125,14 @@ class OrderSeeder extends Seeder
             'status' => OrderStatus::MenungguKonfirmasi,
             'payment_status' => PaymentStatus::BelumDitagihkan,
             'subtotal' => $subtotal,
-            'shipping_cost' => $shipping,
-            'total' => $subtotal + $shipping,
-            'shipping_address' => $address,
-            'terms' => 'Harga sudah termasuk PPN 11%. Toleransi ukuran sesuai standar pabrik.',
+            'shipping_cost' => 0, // FOB/FCA: ditanggung pembeli
+            'total' => $subtotal,
+            'terms' => 'Size tolerance follows factory standards. Goods are packed on export pallets.',
             'is_indent' => $indent,
-            'indent_estimate' => $indent ? '2–3 minggu (menunggu kedatangan kompon)' : null,
-        ]);
+            'indent_estimate' => $indent ? '2–3 weeks (waiting for rubber compound)' : null,
+        ] + $destination);
+        $order->trade_term = $order->shipment_mode->tradeTerm();
+        $order->currency = $order->shipment_mode->currency();
         $order->items()->createMany($items->all());
         $order->forceFill(['created_at' => $at, 'updated_at' => $at])->save();
 
@@ -133,7 +155,7 @@ class OrderSeeder extends Seeder
 
         if ($reached(OrderStatus::Dibatalkan)) {
             $t = $t->addDay();
-            $reason = 'Customer menunda proyek dan meminta penawaran ulang bulan depan (via WhatsApp).';
+            $reason = 'The customer postponed the project and will ask for a new quote next month (via WhatsApp).';
             $log(OrderStatus::Dibatalkan, $this->marketing, 'Dibatalkan: '.$reason, ['cancelled_at' => $t, 'cancel_reason' => $reason, 'cancelled_by' => $this->marketing->id]);
 
             return;
@@ -147,13 +169,13 @@ class OrderSeeder extends Seeder
 
         $t = $t->addHours(2);
         $due = $t->addDays(7)->toDateString();
-        $log(OrderStatus::MenungguPembayaran, $this->marketing, 'Tagihan '.Order::rupiah($order->total).' diterbitkan.', [
+        $log(OrderStatus::MenungguPembayaran, $this->marketing, 'Tagihan '.$order->money($order->total).' diterbitkan.', [
             'payment_status' => PaymentStatus::BelumDibayar,
             'payment_due_date' => $due,
-            'payment_terms' => 'Pembayaran penuh via transfer sebelum produksi dimulai.',
+            'payment_terms' => 'Full payment by bank transfer before production starts.',
             'fulfillment_terms' => $indent
-                ? 'Produksi dimulai setelah bahan datang (±2–3 minggu), lalu 10 hari kerja. Dikirim dengan armada DML.'
-                : 'Produksi 10–14 hari kerja setelah pembayaran terkonfirmasi. Dikirim dengan armada DML.',
+                ? 'Production starts once the material arrives (about 2–3 weeks), then takes 10 business days.'
+                : 'Production takes 10–14 business days after payment is confirmed.',
             'invoice_issued_at' => $t,
         ]);
         if ($payment === PaymentStatus::BelumDibayar) {
@@ -190,26 +212,36 @@ class OrderSeeder extends Seeder
         }
 
         $t = $t->addDays(5)->setTime(15, 0);
-        $log(OrderStatus::SiapDikirim, $this->gudang, 'Barang siap dikirim. Dikemas dan sudah lolos QC.', ['ready_at' => $t, 'ready_by' => $this->gudang->id]);
+        $log(OrderStatus::SiapDikirim, $this->gudang, 'Barang siap dikirim. Packed and passed QC.', ['ready_at' => $t, 'ready_by' => $this->gudang->id]);
         if ($reached(OrderStatus::SiapDikirim)) {
             return;
         }
 
         $t = $t->addDay()->setTime(8, 30);
-        $sj = 'SJ/DML/'.$t->format('ymd').'/'.str_pad((string) $order->id, 3, '0', STR_PAD_LEFT);
-        $log(OrderStatus::DalamPengiriman, $this->marketing, "Dikirim via Armada DML, surat jalan {$sj}.", [
-            'courier' => 'Armada DML', 'tracking_number' => $sj, 'shipped_at' => $t,
+        $sea = $order->shipment_mode === ShipmentMode::Laut;
+        [$carrier, $document, $number] = $sea
+            ? ['Sample Shipping Line — MV Demo V.012', 'B/L', sprintf('DEMO-BL-%04d', $seq)]
+            : ['Sample Airlines — DM 874', 'AWB', sprintf('000-DEMO-%04d', $seq)];
+        [$days, $stops] = $this->journey($order);
+        $log(OrderStatus::DalamPengiriman, $this->marketing, "Dikirim via {$carrier}, {$document} {$number}.", [
+            'courier' => $carrier, 'tracking_number' => $number, 'shipped_at' => $t,
+            'container_number' => $sea ? 'DEMO 123456-7' : null,
+            'estimated_arrival' => $t->addDays($days)->toDateString(),
         ]);
+        // Pesanan yang masih di jalan baru sampai kapal / pesawat; yang sudah diterima melewati seluruh titik.
+        $order->shipmentUpdates()->createMany(collect($stops)->take($reached(OrderStatus::DalamPengiriman) ? 2 : 4)->map(fn (array $stop, int $i) => [
+            'stage' => $order->shipment_mode->updatableStages()[$i], 'location' => $stop[0], 'happened_at' => $t->addHours($stop[1]), 'user_id' => $this->marketing->id,
+        ])->all());
         if ($reached(OrderStatus::DalamPengiriman)) {
             return;
         }
 
-        $t = $t->addDay()->setTime(11, 20);
-        $log(OrderStatus::Diterima, $this->marketing, 'Barang diterima oleh Agus Salim (Kepala Gudang).', [
+        $t = $t->addDays($days)->setTime(11, 20);
+        $log(OrderStatus::Diterima, $this->marketing, 'Barang diterima oleh Nguyen Van An (Warehouse).', [
             'delivered_at' => $t,
-            'pod_receiver_name' => 'Agus Salim (Kepala Gudang)',
+            'pod_receiver_name' => 'Nguyen Van An (Warehouse)',
             'pod_photo_path' => 'demo/surat-jalan-demo.svg',
-            'pod_notes' => 'Barang diterima lengkap dan dalam kondisi baik. Surat jalan ditandatangani & dicap perusahaan.',
+            'pod_notes' => 'All goods received complete and in good condition. Delivery receipt signed and stamped.',
         ]);
         if ($reached(OrderStatus::Diterima)) {
             return;
@@ -217,6 +249,19 @@ class OrderSeeder extends Seeder
 
         $t = $t->addDay()->setTime(9, 0);
         $log(OrderStatus::Selesai, $this->marketing, 'Pesanan ditutup.', ['completed_at' => $t]);
+    }
+
+    /** @return array{0: int, 1: list<array{0: string, 1: int}>} lama perjalanan (hari) dan [lokasi, jam sejak berangkat] tiap titik */
+    private function journey(Order $order): array
+    {
+        [$port, $airport] = ['Tanjung Priok Port, Jakarta', 'Soekarno-Hatta Airport, Tangerang'];
+
+        return match ([$order->destination_country, $order->shipment_mode]) {
+            ['VN', ShipmentMode::Laut] => [8, [[$port, 5], ['South China Sea, bound for Ho Chi Minh City', 60], ['Cat Lai Port, Ho Chi Minh City', 150], ['On the way to Binh Duong', 191]]],
+            ['VN', ShipmentMode::Udara] => [4, [[$airport, 3], ['Bound for Ho Chi Minh City', 20], ['Tan Son Nhat Airport, Ho Chi Minh City', 24], ['On the way to Binh Duong', 95]]],
+            ['DE', ShipmentMode::Laut] => [35, [[$port, 5], ['Malacca Strait, bound for Hamburg', 96]]],
+            ['JP', ShipmentMode::Udara] => [6, [[$airport, 3], ['Bound for Narita, Tokyo', 20]]],
+        };
     }
 
     /**

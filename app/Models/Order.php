@@ -2,13 +2,20 @@
 
 namespace App\Models;
 
+use App\Enums\Currency;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\ShipmentMode;
+use App\Enums\ShipmentStage;
+use App\Support\Countries;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 /** Pesanan member (UC-08 s/d UC-12). Perubahan status hanya lewat App\Services\OrderService. */
@@ -31,12 +38,17 @@ class Order extends Model
         'courier', 'tracking_number', 'shipped_at', 'delivered_at', 'pod_receiver_name', 'pod_photo_path', 'pod_notes',
         'is_indent', 'indent_estimate', 'fulfillment_terms', 'payment_status', 'payment_terms', 'invoice_issued_at',
         'production_started_at', 'ready_at', 'ready_by', 'completed_at', 'cancelled_by',
+        'currency', 'trade_term', 'shipment_mode', 'destination_country', 'destination_city', 'destination_postal_code', 'destination_port',
+        'address_needs_review', 'container_number', 'estimated_arrival',
     ];
 
     protected $attributes = [
         'status' => 'Menunggu Konfirmasi',
         'payment_status' => 'Belum Ditagihkan',
         'is_indent' => false,
+        'currency' => 'USD',
+        'shipment_mode' => 'Ekspor Laut',
+        'address_needs_review' => false,
     ];
 
     protected function casts(): array
@@ -45,6 +57,10 @@ class Order extends Model
             'status' => OrderStatus::class,
             'payment_status' => PaymentStatus::class,
             'is_indent' => 'boolean',
+            'currency' => Currency::class,
+            'shipment_mode' => ShipmentMode::class,
+            'address_needs_review' => 'boolean',
+            'estimated_arrival' => 'date',
             'invoice_issued_at' => 'datetime',
             'production_started_at' => 'datetime',
             'ready_at' => 'datetime',
@@ -109,6 +125,37 @@ class Order extends Model
         return $this->hasMany(OrderStatusHistory::class)->orderBy('created_at')->orderBy('id');
     }
 
+    /** Posisi pengiriman yang dicatat Marketing, dari yang paling awal. */
+    public function shipmentUpdates(): HasMany
+    {
+        return $this->hasMany(ShipmentUpdate::class)->orderBy('happened_at')->orderBy('id');
+    }
+
+    /**
+     * Perjalanan barang untuk pelacakan: keberangkatan, posisi yang dicatat, lalu penerimaan.
+     *
+     * @return list<array{stage: string, index: int, location: string, at: ?Carbon}>
+     */
+    public function shipmentEvents(): array
+    {
+        if (! $this->shipped_at) {
+            return [];
+        }
+
+        $route = $this->shipment_mode->route();
+        $events = [['stage' => ShipmentStage::Berangkat->value, 'index' => 0, 'location' => 'Gudang DML, Curug, Tangerang', 'at' => $this->shipped_at]];
+
+        foreach ($this->shipmentUpdates as $update) {
+            $events[] = ['stage' => $update->stage->value, 'index' => (int) array_search($update->stage, $route, true), 'location' => $update->location, 'at' => $update->happened_at];
+        }
+
+        if ($this->delivered_at) {
+            $events[] = ['stage' => ShipmentStage::Diterima->value, 'index' => count($route) - 1, 'location' => 'Diterima oleh '.$this->pod_receiver_name, 'at' => $this->delivered_at];
+        }
+
+        return $events;
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->whereNotIn('status', array_map(fn ($s) => $s->value, OrderStatus::closed()));
@@ -149,9 +196,42 @@ class Order extends Model
         return $prefix.str_pad((string) $next, 4, '0', STR_PAD_LEFT);
     }
 
-    public static function rupiah(int|float|null $amount): string
+    /** Nominal dalam mata uang pesanan, untuk Backoffice dan catatan tersimpan. Member Portal: MemberText::money(). */
+    public function money(?int $amount): string
     {
-        return 'Rp '.number_format((int) $amount, 0, ',', '.');
+        return $this->currency->format($amount);
+    }
+
+    /**
+     * Jumlah nilai pesanan per mata uang; rupiah dan dolar tidak pernah dijumlahkan menjadi satu.
+     *
+     * @return list<array{0: Currency, 1: int}> hanya mata uang yang ada nilainya
+     */
+    public static function totalsByCurrency(Builder|Relation $orders): array
+    {
+        $totals = $orders->toBase()->selectRaw('currency, SUM(total) as amount')->groupBy('currency')->pluck('amount', 'currency');
+
+        return collect(Currency::cases())
+            ->map(fn (Currency $currency) => [$currency, (int) ($totals[$currency->value] ?? 0)])
+            ->filter(fn (array $row) => $row[1] > 0)->values()->all();
+    }
+
+    /** Penjelasan pembagian biaya sesuai syarat pengiriman ekspor. */
+    public function tradeTermNote(): ?string
+    {
+        $port = Str::after((string) $this->trade_term, ' ');
+
+        return match (Str::before((string) $this->trade_term, ' ')) {
+            'FOB' => __('Harga sudah termasuk biaya sampai barang dimuat ke kapal di :port. Ongkos kirim laut, asuransi, serta bea masuk dan biaya di negara tujuan ditanggung pembeli.', ['port' => $port]),
+            'FCA' => __('Harga sudah termasuk biaya sampai barang diserahkan ke pengangkut di :port. Ongkos kirim udara, asuransi, serta bea masuk dan biaya di negara tujuan ditanggung pembeli.', ['port' => $port]),
+            default => null,
+        };
+    }
+
+    /** Rekening tujuan sesuai mata uang tagihan. */
+    public function paymentAccount(): array
+    {
+        return config($this->currency === Currency::Dolar ? 'dml.payment_usd' : 'dml.payment');
     }
 
     public function isPaymentOverdue(): bool
@@ -160,6 +240,45 @@ class Order extends Model
             && $this->payment_status !== PaymentStatus::MenungguVerifikasi
             && $this->payment_due_date
             && $this->payment_due_date->endOfDay()->isPast();
+    }
+
+    /** Giliran member: mengonfirmasi atau membayar. */
+    public function awaitsMember(): bool
+    {
+        return ($this->status === OrderStatus::MenungguKonfirmasi && ! $this->address_needs_review) || $this->canUploadPayment();
+    }
+
+    /** Alamat cukup lengkap untuk dikirimi barang (ekspor wajib punya kota dan negara). */
+    public function hasCompleteAddress(): bool
+    {
+        return filled($this->shipping_address)
+            && (! $this->shipment_mode->isExport() || (filled($this->destination_city) && filled($this->destination_country)));
+    }
+
+    /** Pesanan siap dikonfirmasi: alamat lengkap dan ongkirnya sudah dicek. */
+    public function canConfirm(): bool
+    {
+        return $this->status === OrderStatus::MenungguKonfirmasi && $this->hasCompleteAddress() && ! $this->address_needs_review;
+    }
+
+    /** Alamat tujuan lengkap, satu baris per bagian. */
+    public function fullAddress(): string
+    {
+        return implode("\n", array_filter([
+            $this->shipping_address,
+            trim($this->destination_postal_code.' '.$this->destination_city),
+            Countries::name($this->destination_country),
+        ]));
+    }
+
+    public function memberDescription(): string
+    {
+        return match (true) {
+            $this->status !== OrderStatus::MenungguKonfirmasi => $this->status->memberDescription(),
+            $this->address_needs_review => 'Alamat pengiriman Anda sedang dicek Tim Marketing untuk memastikan ongkos kirimnya. Anda akan menerima notifikasi.',
+            ! $this->hasCompleteAddress() => 'Lengkapi alamat pengiriman sebelum mengonfirmasi pesanan.',
+            default => $this->status->memberDescription(),
+        };
     }
 
     /** Member boleh mengunggah (ulang) bukti pembayaran. */
@@ -185,7 +304,7 @@ class Order extends Model
             return '—';
         }
 
-        return $items->count() === 1 ? $first->product_name : $first->product_name.' + '.($items->count() - 1).' produk lain';
+        return $items->count() === 1 ? $first->product_name : $first->product_name.' + '.__(':count produk lain', ['count' => $items->count() - 1]);
     }
 
     public function hasFile(string $type): bool

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\MemberText;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -33,6 +34,6 @@ class OrderItem extends Model
 
     public function quantityLabel(): string
     {
-        return number_format($this->quantity, 0, ',', '.').' '.$this->unit;
+        return MemberText::number($this->quantity).' '.__($this->unit);
     }
 }

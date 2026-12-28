@@ -76,6 +76,7 @@ Route::prefix('member')->name('member.')->group(function () {
         // UC-08 - Mengonfirmasi Pesanan
         Route::post('pesanan/{order}/konfirmasi', [Member\OrderController::class, 'confirm'])->name('orders.confirm');
         // UC-09 - Informasi & unggah bukti pembayaran
+        Route::put('pesanan/{order}/alamat', [Member\OrderController::class, 'updateAddress'])->middleware('throttle:10,1')->name('orders.address');
         Route::post('pesanan/{order}/bukti-bayar', [Member\OrderController::class, 'uploadPayment'])->middleware('throttle:10,1')->name('orders.payment');
         Route::get('pesanan/{order}/berkas/{type}', [Member\OrderController::class, 'file'])->name('orders.file');
         // FR-31 - Notifikasi perubahan status
@@ -128,11 +129,14 @@ Route::prefix('backoffice')->name('backoffice.')->group(function () {
             Route::get('pesanan/{order}', [Marketing\OrderController::class, 'show'])->name('orders.show');
             Route::get('pesanan/{order}/ubah', [Marketing\OrderController::class, 'edit'])->name('orders.edit');
             Route::put('pesanan/{order}', [Marketing\OrderController::class, 'update'])->name('orders.update');
+            Route::post('pesanan/{order}/alamat-sesuai', [Marketing\OrderController::class, 'approveAddress'])->name('orders.address.approve');
             Route::post('pesanan/{order}/tagihan', [Marketing\OrderController::class, 'issueInvoice'])->name('orders.invoice');
             Route::post('pesanan/{order}/verifikasi-pembayaran', [Marketing\OrderController::class, 'approvePayment'])->name('orders.payment.approve');
             Route::post('pesanan/{order}/tolak-pembayaran', [Marketing\OrderController::class, 'rejectPayment'])->name('orders.payment.reject');
             Route::post('pesanan/{order}/produksi', [Marketing\OrderController::class, 'startProduction'])->name('orders.production');
             Route::post('pesanan/{order}/kirim', [Marketing\OrderController::class, 'ship'])->name('orders.ship');
+            Route::post('pesanan/{order}/posisi', [Marketing\OrderController::class, 'storeShipmentUpdate'])->name('orders.shipment.store');
+            Route::delete('pesanan/{order}/posisi/{update}', [Marketing\OrderController::class, 'destroyShipmentUpdate'])->whereNumber('update')->name('orders.shipment.destroy');
             Route::post('pesanan/{order}/diterima', [Marketing\OrderController::class, 'deliver'])->name('orders.deliver');
             Route::post('pesanan/{order}/selesai', [Marketing\OrderController::class, 'complete'])->name('orders.complete');
             Route::post('pesanan/{order}/batalkan', [Marketing\OrderController::class, 'cancel'])->name('orders.cancel');

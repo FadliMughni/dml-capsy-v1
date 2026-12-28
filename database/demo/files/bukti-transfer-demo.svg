@@ -17,10 +17,10 @@
   </g>
   <g font-size="14" fill="#0f172a" font-weight="700" text-anchor="end">
     <text x="408" y="310">Demo</text>
-    <text x="408" y="350">BCA 123 456 7890</text>
+    <text x="408" y="350">USD · 123 456 7890</text>
     <text x="408" y="390">PT Duta Mitra Luhur</text>
     <text x="408" y="430">Pembayaran pesanan</text>
-    <text x="408" y="470">PT Sepatu Nusantara</text>
+    <text x="408" y="470">Contoh Footwear Co., Ltd.</text>
   </g>
   <line x1="72" y1="500" x2="408" y2="500" stroke="#e2e8f0" stroke-width="2" stroke-dasharray="6 6"/>
   <text x="72" y="545" fill="#475569" font-size="14">Status</text>

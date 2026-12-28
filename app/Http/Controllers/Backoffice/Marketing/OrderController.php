@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Backoffice\Marketing;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\ShipmentMode;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\Inquiry;
@@ -11,6 +12,7 @@ use App\Models\InquiryItem;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\OrderService;
+use App\Support\ShippingAddress;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -92,6 +94,7 @@ class OrderController extends Controller
             'defaults' => [
                 'is_indent' => $inquiry->requiresIndent(),
                 'indent_estimate' => $verification?->estimateLabel(),
+                'shipment_mode' => ShipmentMode::Laut,
                 'shipping_address' => null,
                 'shipping_cost' => 0,
                 'terms' => null,
@@ -101,7 +104,7 @@ class OrderController extends Controller
 
     public function store(Request $request, Inquiry $inquiry): RedirectResponse
     {
-        $order = $this->orders->createFromInquiry($inquiry, $request->user(), $this->validateOffer($request, true));
+        $order = $this->orders->createFromInquiry($inquiry, $request->user(), $this->validateOffer($request));
 
         return redirect()->route('backoffice.marketing.orders.show', $order)
             ->with('success', "Inquiry {$inquiry->inquiry_number} dikonversi menjadi pesanan {$order->order_number}. Pesanan tampil di Member Portal untuk dikonfirmasi.");
@@ -116,7 +119,8 @@ class OrderController extends Controller
         }
 
         $order->load(['items', 'inquiry.latestVerification', 'member']);
-        $rows = $order->items->map(fn ($item) => $item->only(['product_id', 'product_name', 'size', 'variant', 'quantity', 'unit', 'unit_price']))->all();
+        $rows = $order->items->map(fn ($item) => $item->only(['product_id', 'product_name', 'size', 'variant', 'quantity', 'unit'])
+            + ['unit_price' => $order->currency->toInput($item->unit_price)])->all();
 
         return view('backoffice.marketing.orders.form', [
             'mode' => 'edit',
@@ -127,13 +131,14 @@ class OrderController extends Controller
             'rows' => $rows,
             'units' => $this->units($rows),
             'requiresIndent' => (bool) $order->inquiry?->requiresIndent(),
-            'defaults' => $order->only(['is_indent', 'indent_estimate', 'shipping_address', 'shipping_cost', 'terms']),
+            'defaults' => $order->only(['is_indent', 'indent_estimate', 'shipment_mode', 'shipping_address', 'destination_country', 'destination_city',
+                'destination_postal_code', 'destination_port', 'terms']) + ['shipping_cost' => $order->currency->toInput($order->shipping_cost)],
         ]);
     }
 
     public function update(Request $request, Order $order): RedirectResponse
     {
-        $this->orders->update($order, $request->user(), $this->validateOffer($request, false));
+        $this->orders->update($order, $request->user(), $this->validateOffer($request, $order));
 
         return redirect()->route('backoffice.marketing.orders.show', $order)->with('success', 'Detail pesanan diperbarui. Member sudah diberi notifikasi.');
     }
@@ -141,9 +146,17 @@ class OrderController extends Controller
     public function show(Order $order): View
     {
         $order->load(['member', 'items', 'histories.user:id,name', 'inquiry:id,inquiry_number,status', 'creator:id,name',
-            'paymentVerifier:id,name', 'readyBy:id,name', 'cancelledBy:id,name']);
+            'shipmentUpdates', 'paymentVerifier:id,name', 'readyBy:id,name', 'cancelledBy:id,name']);
 
         return view('backoffice.marketing.orders.show', ['order' => $order]);
+    }
+
+    /** Ongkir tetap berlaku untuk alamat baru dari member. */
+    public function approveAddress(Request $request, Order $order): RedirectResponse
+    {
+        $this->orders->approveAddress($order, $request->user());
+
+        return back()->with('success', 'Ongkos kirim dinyatakan sesuai. Member sudah diberi notifikasi untuk mengonfirmasi.');
     }
 
     /** UC-19 — catat ketentuan pemenuhan & tagihan pembayaran. */
@@ -198,15 +211,47 @@ class OrderController extends Controller
             'courier' => ['required', 'string', 'max:100'],
             'tracking_number' => ['required', 'string', 'max:100'],
             'shipped_at' => ['required', 'date', 'before_or_equal:now'],
+            'container_number' => ['nullable', 'string', 'max:50'],
+            'estimated_arrival' => ['nullable', 'date', 'after_or_equal:'.$request->date('shipped_at')?->toDateString()],
         ], [
-            'courier.required' => 'Isi nama armada / ekspedisi.',
-            'tracking_number.required' => 'Isi nomor surat jalan.',
+            'courier.required' => 'Isi '.$order->shipment_mode->carrierLabel().'.',
+            'tracking_number.required' => 'Isi '.$order->shipment_mode->documentLabel().'.',
             'shipped_at.required' => 'Isi tanggal pengiriman.',
+            'estimated_arrival.after_or_equal' => 'Perkiraan tiba tidak boleh sebelum tanggal pengiriman.',
         ]);
 
         $this->orders->ship($order, $request->user(), $data);
 
         return back()->with('success', "Pesanan {$order->order_number} dalam pengiriman.");
+    }
+
+    /** UC-21 — catat posisi barang di perjalanan (pelacakan di Member Portal). */
+    public function storeShipmentUpdate(Request $request, Order $order): RedirectResponse
+    {
+        $data = $request->validate([
+            'stage' => ['required', Rule::in(array_column($order->shipment_mode->updatableStages(), 'value'))],
+            'location' => ['required', 'string', 'max:150'],
+            'happened_at' => ['required', 'date', 'before_or_equal:now', 'after_or_equal:'.($order->shipped_at ?? now())->startOfMinute()->toDateTimeString()],
+            'estimated_arrival' => ['nullable', 'date', 'after_or_equal:'.$order->shipped_at?->toDateString()],
+        ], [
+            'estimated_arrival.after_or_equal' => 'Perkiraan tiba tidak boleh sebelum tanggal pengiriman.',
+            'stage.*' => 'Pilih tahap perjalanan.',
+            'location.required' => 'Isi lokasi barang saat ini.',
+            'happened_at.required' => 'Isi waktu posisi barang.',
+            'happened_at.before_or_equal' => 'Waktu posisi tidak boleh melewati saat ini.',
+            'happened_at.after_or_equal' => 'Waktu posisi tidak boleh sebelum tanggal pengiriman.',
+        ]);
+
+        $this->orders->recordShipmentUpdate($order, $request->user(), $data);
+
+        return back()->with('success', 'Posisi barang diperbarui. Member sudah diberi notifikasi.');
+    }
+
+    public function destroyShipmentUpdate(Order $order, int $update): RedirectResponse
+    {
+        $this->orders->deleteShipmentUpdate($order, $update);
+
+        return back()->with('success', 'Catatan posisi dihapus.');
     }
 
     /** UC-21 — catat penerimaan barang (Proof of Delivery). */
@@ -219,7 +264,7 @@ class OrderController extends Controller
             'pod_notes' => ['nullable', 'string', 'max:1000'],
         ], [
             'pod_receiver_name.required' => 'Nama penerima wajib diisi.',
-            'pod_photo.required' => 'Unggah dokumen pendukung (foto / scan surat jalan bertanda tangan).',
+            'pod_photo.required' => 'Unggah dokumen pendukung (foto / scan dokumen penerimaan bertanda tangan).',
             'pod_photo.mimes' => 'Dokumen harus berupa gambar (JPG, PNG, WEBP) atau PDF.',
             'pod_photo.max' => 'Ukuran berkas maksimal 2 MB.',
         ]);
@@ -257,10 +302,14 @@ class OrderController extends Controller
 
     // ------------------------------------------------------------------
 
-    private function validateOffer(Request $request, bool $creating): array
+    private function validateOffer(Request $request, ?Order $order = null): array
     {
+        $mode = ShipmentMode::tryFrom((string) $request->input('shipment_mode'));
+        $currency = ($mode ?? ShipmentMode::Laut)->currency();
+        $priceFormat = 'Harga USD paling banyak dua angka di belakang titik. Contoh: 1.85';
+
         return $request->validate(array_filter([
-            'member_id' => $creating ? ['required', 'integer', Rule::exists('user_roles', 'user_id')->where('role', UserRole::Member->value)] : null,
+            'member_id' => ! $order ? ['required', 'integer', Rule::exists('user_roles', 'user_id')->where('role', UserRole::Member->value)] : null,
             'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*.product_id' => ['nullable', 'integer', 'exists:products,id'],
             'items.*.product_name' => ['required', 'string', 'max:200'],
@@ -268,18 +317,19 @@ class OrderController extends Controller
             'items.*.variant' => ['nullable', 'string', 'max:150'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:10000000'],
             'items.*.unit' => ['required', 'string', 'max:30'],
-            'items.*.unit_price' => ['required', 'integer', 'min:1', 'max:1000000000'],
-            'shipping_cost' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
-            'shipping_address' => ['required', 'string', 'max:500'],
+            'items.*.unit_price' => ['required', ...$currency->rules()],
+            'shipping_cost' => $mode?->isExport() ? ['exclude'] : ['nullable', ...$currency->rules(allowZero: true)],
+            'shipment_mode' => ['required', Rule::in(array_column(ShipmentMode::choices($order?->shipment_mode), 'value'))],
             'terms' => ['nullable', 'string', 'max:2000'],
             'is_indent' => ['nullable', 'boolean'],
             'indent_estimate' => ['nullable', 'required_if_accepted:is_indent', 'string', 'max:150'],
-        ]), [
+        ]) + ShippingAddress::rules($mode, false), ShippingAddress::messages() + [
             'member_id.required' => 'Pilih akun member pemilik pesanan.',
+            'shipment_mode.*' => 'Pilih jalur kirim: kapal laut atau pesawat.',
             'member_id.exists' => 'Akun yang dipilih bukan akun member.',
             'items.*.unit_price.required' => 'Harga satuan setiap produk wajib diisi.',
-            'items.*.unit_price.min' => 'Harga satuan minimal Rp 1.',
-            'shipping_address.required' => 'Alamat pengiriman wajib diisi.',
+            'items.*.unit_price.min' => 'Harga satuan minimal '.$currency->format(1).'.',
+            'items.*.unit_price.decimal' => $priceFormat,
             'indent_estimate.required_if_accepted' => 'Isi estimasi ketersediaan bahan untuk pesanan indent.',
         ]);
     }

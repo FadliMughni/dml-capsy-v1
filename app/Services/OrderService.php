@@ -2,20 +2,26 @@
 
 namespace App\Services;
 
+use App\Enums\Currency;
 use App\Enums\InquiryStatus;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\ShipmentMode;
+use App\Enums\ShipmentStage;
 use App\Enums\UserRole;
 use App\Exceptions\InvalidStatusTransitionException;
 use App\Models\Inquiry;
 use App\Models\Order;
+use App\Models\ShipmentUpdate;
 use App\Models\User;
 use App\Notifications\OrderUpdatedNotification;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
@@ -62,7 +68,7 @@ class OrderService
                     ]);
                     $this->fillOffer($order, $data, $isIndent);
                     $order->save();
-                    $order->items()->createMany($this->itemRows($data['items']));
+                    $order->items()->createMany($this->itemRows($data['items'], $order->currency));
 
                     if (! $inquiry->user_id) {
                         $inquiry->forceFill(['user_id' => $member->id])->save();
@@ -99,7 +105,7 @@ class OrderService
             $this->fillOffer($order, $data, (bool) ($data['is_indent'] ?? false));
             $order->save();
             $order->items()->delete();
-            $order->items()->createMany($this->itemRows($data['items']));
+            $order->items()->createMany($this->itemRows($data['items'], $order->currency));
             $order->unsetRelation('items');
         });
 
@@ -113,7 +119,12 @@ class OrderService
     public function confirm(Order $order, User $member): Order
     {
         $this->ensureOwner($order, $member);
-        $this->transition($order, OrderStatus::MenungguKonfirmasi, OrderStatus::Terkonfirmasi, $member, 'Pesanan dikonfirmasi member.', [
+        if ($order->status === OrderStatus::MenungguKonfirmasi && ! $order->canConfirm()) {
+            throw InvalidStatusTransitionException::precondition($order->address_needs_review
+                ? 'Alamat pengiriman masih dicek Tim Marketing. Anda bisa mengonfirmasi setelah ongkos kirimnya dipastikan.'
+                : 'Lengkapi alamat pengiriman sebelum mengonfirmasi pesanan.');
+        }
+        $this->transition($order, OrderStatus::MenungguKonfirmasi, OrderStatus::Terkonfirmasi, $member, 'Pesanan dan alamat pengiriman dikonfirmasi member.', [
             'confirmed_at' => now(),
         ]);
 
@@ -124,6 +135,55 @@ class OrderService
     }
 
     /**
+     * Member mengisi / memperbaiki alamat sebelum konfirmasi. Dalam negeri, ongkir bisa ikut berubah sehingga
+     * Marketing mengeceknya dulu. Ekspor (FOB/FCA) tidak: ongkirnya ditanggung pembeli, jadi member bisa langsung mengonfirmasi.
+     *
+     * @param  array<string, ?string>  $data  shipping_address dan (ekspor) destination_*
+     */
+    public function updateAddress(Order $order, User $member, array $data): void
+    {
+        $this->ensureOwner($order, $member);
+
+        DB::transaction(function () use ($order, $member, $data) {
+            $locked = $this->lock($order);
+            if ($locked->status !== OrderStatus::MenungguKonfirmasi) {
+                throw InvalidStatusTransitionException::precondition('Alamat hanya dapat diubah sebelum pesanan dikonfirmasi. Hubungi Tim Marketing untuk perubahan setelahnya.');
+            }
+
+            $this->fillAddress($locked, $data);
+            if (! $locked->isDirty()) {
+                throw ValidationException::withMessages(['shipping_address' => __('Alamat masih sama. Ubah dulu bagian yang perlu diperbaiki.')]);
+            }
+            $locked->address_needs_review = ! $locked->shipment_mode->isExport();
+            $locked->save();
+            $this->log($locked, $locked->status, $locked->status, $member, $locked->address_needs_review
+                ? 'Member memperbarui alamat pengiriman; ongkos kirim dicek Marketing.'
+                : 'Member memperbarui alamat pengiriman.');
+        });
+        $order->refresh();
+
+        $this->notify($order, [UserRole::Marketing], 'Alamat pengiriman diubah member',
+            "{$member->name} memperbarui alamat pesanan {$order->order_number}.".($order->address_needs_review ? ' Pastikan ongkos kirimnya masih sesuai.' : ''));
+    }
+
+    /** Marketing memastikan ongkos kirim tetap berlaku untuk alamat baru; member bisa mengonfirmasi lagi. */
+    public function approveAddress(Order $order, User $marketing): void
+    {
+        DB::transaction(function () use ($order, $marketing) {
+            $locked = $this->lock($order);
+            if ($locked->status !== OrderStatus::MenungguKonfirmasi || ! $locked->address_needs_review) {
+                throw InvalidStatusTransitionException::precondition('Tidak ada perubahan alamat yang perlu dicek.');
+            }
+            $locked->update(['address_needs_review' => false]);
+            $this->log($locked, $locked->status, $locked->status, $marketing, 'Alamat dicek, ongkos kirim tetap '.$locked->money($locked->shipping_cost).'.');
+        });
+        $order->refresh();
+
+        $this->notify($order, [UserRole::Member], 'Alamat pengiriman sudah dicek',
+            "Ongkos kirim pesanan {$order->order_number} tetap ".$order->money($order->shipping_cost).'. Silakan konfirmasi pesanan.');
+    }
+
+    /**
      * FR-20/FR-21 — Marketing mencatat ketentuan pemenuhan dan tagihan → Menunggu Pembayaran.
      *
      * @param  array{payment_due_date: string, payment_terms?: ?string, fulfillment_terms?: ?string}  $data
@@ -131,7 +191,7 @@ class OrderService
     public function issueInvoice(Order $order, User $marketing, array $data): Order
     {
         $this->transition($order, OrderStatus::Terkonfirmasi, OrderStatus::MenungguPembayaran, $marketing,
-            'Tagihan '.Order::rupiah($order->total).' diterbitkan, jatuh tempo '.\Illuminate\Support\Carbon::parse($data['payment_due_date'])->translatedFormat('d M Y').'.', [
+            'Tagihan '.$order->money($order->total).' diterbitkan, jatuh tempo '.Carbon::parse($data['payment_due_date'])->translatedFormat('d M Y').'.', [
                 'payment_due_date' => $data['payment_due_date'],
                 'payment_terms' => $this->clean($data['payment_terms'] ?? null),
                 'fulfillment_terms' => $this->clean($data['fulfillment_terms'] ?? null),
@@ -140,7 +200,7 @@ class OrderService
             ]);
 
         $this->notify($order, [UserRole::Member], 'Tagihan pembayaran diterbitkan',
-            "Tagihan pesanan {$order->order_number} sebesar ".Order::rupiah($order->total).' sudah tersedia. Silakan lakukan pembayaran dan unggah buktinya.');
+            "Tagihan pesanan {$order->order_number} sebesar ".$order->money($order->total).' sudah tersedia. Silakan lakukan pembayaran dan unggah buktinya.');
 
         return $order;
     }
@@ -193,7 +253,7 @@ class OrderService
         }
 
         $this->notify($order, [UserRole::Marketing], 'Bukti pembayaran baru',
-            "{$member->name} mengunggah bukti pembayaran {$order->order_number} (".Order::rupiah($order->total).'). Mohon diverifikasi.');
+            "{$member->name} mengunggah bukti pembayaran {$order->order_number} (".$order->money($order->total).'). Mohon diverifikasi.');
 
         return $order;
     }
@@ -265,23 +325,65 @@ class OrderService
     }
 
     /**
-     * FR-23 — Marketing mencatat pengiriman (tanggal, armada/ekspedisi, nomor surat jalan).
+     * FR-23 — Marketing mencatat pengiriman (tanggal, armada/ekspedisi, nomor surat jalan; ekspor: B/L atau AWB).
      *
-     * @param  array{courier: string, tracking_number: string, shipped_at: string}  $data
+     * @param  array{courier: string, tracking_number: string, shipped_at: string, container_number?: ?string, estimated_arrival?: ?string}  $data
      */
     public function ship(Order $order, User $marketing, array $data): Order
     {
+        $document = $this->documentName($order).' '.trim($data['tracking_number']);
         $this->transition($order, OrderStatus::SiapDikirim, OrderStatus::DalamPengiriman, $marketing,
-            'Dikirim via '.trim($data['courier']).', surat jalan '.trim($data['tracking_number']).'.', [
+            'Dikirim via '.trim($data['courier']).", {$document}.", [
                 'courier' => trim($data['courier']),
                 'tracking_number' => trim($data['tracking_number']),
                 'shipped_at' => $data['shipped_at'],
+                'container_number' => $this->clean($data['container_number'] ?? null),
+                'estimated_arrival' => $data['estimated_arrival'] ?? null,
             ]);
 
         $this->notify($order, [UserRole::Member], 'Pesanan dalam pengiriman',
-            "Pesanan {$order->order_number} dikirim via {$order->courier} (surat jalan {$order->tracking_number}).");
+            "Pesanan {$order->order_number} dikirim via {$order->courier} ({$document}).");
 
         return $order;
+    }
+
+    /**
+     * Marketing mencatat posisi barang di perjalanan; status pesanan tetap Dalam Pengiriman.
+     *
+     * @param  array{stage: string, location: string, happened_at: string, estimated_arrival?: ?string}  $data
+     */
+    public function recordShipmentUpdate(Order $order, User $marketing, array $data): ShipmentUpdate
+    {
+        $update = DB::transaction(function () use ($order, $marketing, $data) {
+            $locked = $this->lock($order);
+            $this->ensureInTransit($locked);
+            if (filled($data['estimated_arrival'] ?? null)) {
+                $locked->update(['estimated_arrival' => $data['estimated_arrival']]);
+            }
+
+            return $order->shipmentUpdates()->create([
+                'stage' => ShipmentStage::from($data['stage']),
+                'location' => trim($data['location']),
+                'happened_at' => $data['happened_at'],
+                'user_id' => $marketing->id,
+            ]);
+        });
+        $order->unsetRelation('shipmentUpdates');
+
+        $this->notify($order, [UserRole::Member], 'Posisi pengiriman diperbarui',
+            "Pesanan {$order->order_number}: {$update->stage->value} — {$update->location}.");
+
+        return $update;
+    }
+
+    /** Hapus posisi yang salah catat. */
+    public function deleteShipmentUpdate(Order $order, int $updateId): void
+    {
+        DB::transaction(function () use ($order, $updateId) {
+            $this->ensureInTransit($this->lock($order));
+            $order->shipmentUpdates()->findOrFail($updateId)->delete();
+        });
+        $order->unsetRelation('shipmentUpdates');
     }
 
     /**
@@ -386,8 +488,16 @@ class OrderService
     {
         if ($order->status !== $from || ! $from->canTransitionTo($to)) {
             throw InvalidStatusTransitionException::precondition(
-                "Pesanan {$order->order_number} berstatus \"{$order->status->label()}\" sehingga tidak dapat diubah menjadi \"{$to->label()}\". Muat ulang halaman untuk melihat status terbaru."
+                'Pesanan :order berstatus ":from" sehingga tidak dapat diubah menjadi ":to". Muat ulang halaman untuk melihat status terbaru.',
+                ['order' => $order->order_number, 'from' => __($order->status->label()), 'to' => __($to->label())],
             );
+        }
+    }
+
+    private function ensureInTransit(Order $order): void
+    {
+        if ($order->status !== OrderStatus::DalamPengiriman) {
+            throw InvalidStatusTransitionException::precondition('Posisi barang hanya dapat diubah selama pesanan Dalam Pengiriman.');
         }
     }
 
@@ -426,22 +536,44 @@ class OrderService
 
     private function fillOffer(Order $order, array $data, bool $isIndent): void
     {
-        $subtotal = collect($data['items'])->sum(fn ($row) => (int) $row['quantity'] * (int) $row['unit_price']);
-        $shipping = (int) ($data['shipping_cost'] ?? 0);
+        $order->shipment_mode = ShipmentMode::from($data['shipment_mode'] ?? ShipmentMode::Laut->value);
+        $order->currency = $order->shipment_mode->currency();
+        $subtotal = (int) collect($data['items'])->sum(fn ($row) => (int) $row['quantity'] * $order->currency->toMinor($row['unit_price']));
+        $order->trade_term = $order->shipment_mode->tradeTerm();
+        $shipping = $order->shipment_mode->isExport() ? 0 : $order->currency->toMinor($data['shipping_cost'] ?? 0); // FOB/FCA: ditanggung pembeli
 
+        $order->address_needs_review = false; // ongkir ditetapkan Marketing untuk alamat ini
+        $this->fillAddress($order, $data);
         $order->fill([
             'subtotal' => $subtotal,
             'shipping_cost' => $shipping,
             'total' => $subtotal + $shipping,
-            'shipping_address' => $this->clean($data['shipping_address'] ?? null),
             'terms' => $this->clean($data['terms'] ?? null),
             'is_indent' => $isIndent,
             'indent_estimate' => $isIndent ? $this->clean($data['indent_estimate'] ?? null) : null,
         ]);
     }
 
+    /** Kota, negara, dan pelabuhan hanya dipakai untuk ekspor; dalam negeri cukup satu alamat. */
+    private function fillAddress(Order $order, array $data): void
+    {
+        $order->shipping_address = $this->clean($data['shipping_address'] ?? null);
+        foreach (['destination_country', 'destination_city', 'destination_postal_code', 'destination_port'] as $field) {
+            $order->{$field} = $order->shipment_mode->isExport() ? $this->clean($data[$field] ?? null) : null;
+        }
+    }
+
+    private function documentName(Order $order): string
+    {
+        return match ($order->shipment_mode) {
+            ShipmentMode::Domestik => 'surat jalan',
+            ShipmentMode::Laut => 'B/L',
+            ShipmentMode::Udara => 'AWB',
+        };
+    }
+
     /** @return list<array<string, mixed>> */
-    private function itemRows(array $items): array
+    private function itemRows(array $items, Currency $currency): array
     {
         return collect($items)->values()->map(fn (array $row, int $i) => [
             'product_id' => $row['product_id'] ?? null,
@@ -450,15 +582,15 @@ class OrderService
             'variant' => $this->clean($row['variant'] ?? null),
             'quantity' => (int) $row['quantity'],
             'unit' => $row['unit'],
-            'unit_price' => (int) $row['unit_price'],
-            'line_total' => (int) $row['quantity'] * (int) $row['unit_price'],
+            'unit_price' => $currency->toMinor($row['unit_price']),
+            'line_total' => (int) $row['quantity'] * $currency->toMinor($row['unit_price']),
             'sort_order' => $i,
         ])->all();
     }
 
     private function clean(?string $value): ?string
     {
-        $value = trim((string) $value);
+        $value = trim(str_replace("\r\n", "\n", (string) $value));
 
         return $value === '' ? null : $value;
     }

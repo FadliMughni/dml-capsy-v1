@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Backoffice\Marketing;
 
+use App\Enums\Currency;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\WhatsAppNumber;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,7 +23,9 @@ class MemberController extends Controller
 
         $members = $this->query()
             ->withCount(['orders', 'inquiries'])
-            ->withSum(['orders as orders_total' => fn (Builder $q) => $q->where('status', '!=', 'Dibatalkan')], 'total')
+            ->withSum(array_reduce(Currency::cases(), fn (array $sums, Currency $c) => $sums + [
+                'orders as orders_total_'.strtolower($c->value) => fn (Builder $q) => $q->where('status', '!=', 'Dibatalkan')->where('currency', $c->value),
+            ], []), 'total')
             ->when($keyword !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w
                 ->where('name', 'like', "%{$keyword}%")
                 ->orWhere('company', 'like', "%{$keyword}%")
@@ -62,10 +66,10 @@ class MemberController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'company' => ['nullable', 'string', 'max:150'],
-            'phone' => ['required', 'string', 'max:30', 'regex:/^(\+?62|0)8[0-9\s\-]{7,15}$/'],
+            'phone' => ['required', 'string', 'max:30', WhatsAppNumber::RULE],
             'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($member->id)],
         ], [
-            'phone.regex' => 'Nomor WhatsApp belum benar. Contoh: 081234567890.',
+            'phone.regex' => WhatsAppNumber::MESSAGE,
             'email.unique' => 'Email ini sudah dipakai akun lain.',
         ]);
 

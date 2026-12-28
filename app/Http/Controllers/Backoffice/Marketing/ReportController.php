@@ -49,9 +49,9 @@ class ReportController extends Controller
             'inquiryTotal' => (int) $inquiryCounts->sum(),
             'orderTotal' => (int) $orderCounts->sum(),
             'conversionRate' => $inquiryCounts->sum() ? round($orderCounts->sum() / $inquiryCounts->sum() * 100, 1) : null,
-            'orderValue' => (int) (clone $periodOrders)->where('status', '!=', OrderStatus::Dibatalkan->value)->sum('total'),
-            'paidValue' => (int) Order::query()->where('payment_status', PaymentStatus::Terverifikasi->value)
-                ->whereBetween('payment_verified_at', [$from, $to])->sum('total'),
+            'orderValue' => Order::totalsByCurrency((clone $periodOrders)->where('status', '!=', OrderStatus::Dibatalkan->value)),
+            'paidValue' => Order::totalsByCurrency(Order::query()->where('payment_status', PaymentStatus::Terverifikasi->value)
+                ->whereBetween('payment_verified_at', [$from, $to])),
             'avgFulfillmentDays' => $onTimeBase ? round($delivered->avg(fn (Order $o) => $o->created_at->diffInHours($o->delivered_at) / 24), 1) : null,
             'deliveredCount' => $onTimeBase,
             'orders' => $orders,
@@ -75,7 +75,7 @@ class ReportController extends Controller
         return response()->streamDownload(function () use ($orders) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // BOM agar Excel membaca UTF-8
-            fputcsv($out, ['No. Pesanan', 'No. Inquiry', 'Tanggal Pesanan', 'Member', 'Perusahaan', 'Produk', 'Total (Rp)',
+            fputcsv($out, ['No. Pesanan', 'No. Inquiry', 'Tanggal Pesanan', 'Member', 'Perusahaan', 'Produk', 'Mata Uang', 'Total',
                 'Status', 'Status Pembayaran', 'Indent', 'Tanggal Diterima', 'Lama Pemenuhan (hari)'], ';');
             foreach ($orders as $order) {
                 fputcsv($out, [
@@ -85,7 +85,8 @@ class ReportController extends Controller
                     $order->member?->name,
                     $order->member?->company,
                     $order->itemsSummary(),
-                    $order->total,
+                    $order->currency->value,
+                    str_replace('.', ',', $order->currency->toInput($order->total)), // koma desimal, sesuai Excel Indonesia
                     $order->status->label(),
                     $order->payment_status->label(),
                     $order->is_indent ? 'Ya' : 'Tidak',

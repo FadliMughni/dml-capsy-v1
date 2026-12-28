@@ -23,6 +23,8 @@ class MemberPortalTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const DESTINATION = ['shipment_mode' => 'Ekspor Laut', 'shipping_address' => 'Contoh Road 1', 'destination_country' => 'VN', 'destination_city' => 'Binh Duong'];
+
     private User $member;
 
     private User $marketing;
@@ -89,7 +91,7 @@ class MemberPortalTest extends TestCase
     {
         $active = $this->member->orders()->active()->pluck('order_number');
         $closed = $this->member->orders()->closed()->pluck('order_number');
-        $this->assertCount(9, $active);
+        $this->assertCount(10, $active);
         $this->assertCount(3, $closed);
 
         $index = $this->actingAs($this->member)->get(route('member.orders.index'))->assertOk()
@@ -151,23 +153,22 @@ class MemberPortalTest extends TestCase
         $this->actingAs($this->marketing)->get(route('backoffice.marketing.orders.create', $inquiry))->assertOk()->assertSee($product->name);
         $this->post(route('backoffice.marketing.orders.store', $inquiry), [
             'member_id' => $this->member->id,
-            'items' => [['product_id' => $product->id, 'product_name' => $product->name, 'quantity' => 100, 'unit' => 'Pcs', 'unit_price' => 15000]],
-            'shipping_cost' => 50000,
-            'shipping_address' => 'Jl. Industri No. 1, Bekasi',
+            'items' => [['product_id' => $product->id, 'product_name' => $product->name, 'quantity' => 100, 'unit' => 'Pcs', 'unit_price' => '1.50']],
+            ...self::DESTINATION,
         ])->assertRedirect();
 
         $order = Order::where('inquiry_id', $inquiry->id)->firstOrFail();
         $this->assertSame(OrderStatus::MenungguKonfirmasi, $order->status);
         $this->assertSame(InquiryStatus::Dikonversi, $inquiry->fresh()->status);
-        $this->assertSame(1_550_000, $order->total);
+        $this->assertSame(15_000, $order->total);
         Notification::assertSentTo($this->member, OrderUpdatedNotification::class);
 
         // FR-20: Marketing mengubah detail sebelum konfirmasi.
         $this->put(route('backoffice.marketing.orders.update', $order), [
-            'items' => [['product_id' => $product->id, 'product_name' => $product->name, 'quantity' => 120, 'unit' => 'Pcs', 'unit_price' => 15000]],
-            'shipping_cost' => 50000, 'shipping_address' => 'Jl. Industri No. 1, Bekasi',
+            'items' => [['product_id' => $product->id, 'product_name' => $product->name, 'quantity' => 120, 'unit' => 'Pcs', 'unit_price' => '1.50']],
+            ...self::DESTINATION,
         ])->assertRedirect();
-        $this->assertSame(1_850_000, $order->fresh()->total);
+        $this->assertSame(18_000, $order->fresh()->total);
 
         // FR-10: member mengonfirmasi → Pesanan Terkonfirmasi.
         $this->actingAs($this->member)->post(route('member.orders.confirm', $order))->assertSessionHasErrors('agree');
@@ -187,7 +188,7 @@ class MemberPortalTest extends TestCase
 
         // FR-11: informasi pembayaran + unggah bukti (status pembayaran Menunggu Verifikasi).
         $this->actingAs($this->member)->get(route('member.orders.show', $order))->assertOk()
-            ->assertSee(config('dml.payment.account_number'))->assertSee('Rp 1.850.000')->assertSee('Produksi 10 hari kerja.');
+            ->assertSee(config('dml.payment_usd.account_number'))->assertSee('USD 180.00')->assertSee('Produksi 10 hari kerja.');
         $this->post(route('member.orders.payment', $order), ['payment_proof' => UploadedFile::fake()->create('x.exe', 10)] + $this->paymentPayload())
             ->assertSessionHasErrors('payment_proof');
         $this->post(route('member.orders.payment', $order), $this->paymentPayload())->assertRedirect();
@@ -215,7 +216,7 @@ class MemberPortalTest extends TestCase
         $this->assertSame(OrderStatus::SiapDikirim, $order->fresh()->status);
         Notification::assertSentTo($this->marketing, OrderUpdatedNotification::class, fn ($n) => $n->title === 'Barang siap dikirim');
 
-        // FR-23: pengiriman (tanggal, armada, surat jalan) → POD → Selesai.
+        // FR-23: pengiriman (tanggal, kapal, Bill of Lading) → POD → Selesai.
         $this->actingAs($this->marketing)->post(route('backoffice.marketing.orders.ship', $order), $this->shipPayload())->assertRedirect();
         $this->assertSame(OrderStatus::DalamPengiriman, $order->fresh()->status);
         $this->post(route('backoffice.marketing.orders.deliver', $order), [
@@ -252,8 +253,8 @@ class MemberPortalTest extends TestCase
         $this->assertTrue($inquiry->requiresIndent());
         $payload = [
             'member_id' => $this->member->id,
-            'items' => [['product_name' => 'Produk', 'quantity' => 10, 'unit' => 'Pcs', 'unit_price' => 1000]],
-            'shipping_address' => 'Bekasi',
+            'items' => [['product_name' => 'Produk', 'quantity' => 10, 'unit' => 'Pcs', 'unit_price' => '0.50']],
+            ...self::DESTINATION,
         ];
 
         $this->actingAs($this->marketing)->from(route('backoffice.marketing.orders.create', $inquiry))
@@ -300,13 +301,13 @@ class MemberPortalTest extends TestCase
     {
         return [
             'payment_proof' => UploadedFile::fake()->create($name, 120, $mime),
-            'payment_sender_name' => 'PT Sepatu',
+            'payment_sender_name' => 'Contoh Footwear',
             'payment_transfer_date' => now()->toDateString(),
         ];
     }
 
     private function shipPayload(): array
     {
-        return ['courier' => 'Armada DML', 'tracking_number' => 'SJ/001', 'shipped_at' => now()->subMinute()->format('Y-m-d H:i')];
+        return ['courier' => 'Sample Line', 'tracking_number' => 'BL-001', 'shipped_at' => now()->subMinute()->format('Y-m-d H:i')];
     }
 }

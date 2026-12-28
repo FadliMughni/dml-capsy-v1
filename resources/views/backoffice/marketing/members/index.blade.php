@@ -1,8 +1,7 @@
 @extends('layouts.backoffice')
 @section('title', 'Data Member')
 @section('heading', 'Data Member')
-
-@use('App\Models\Order')
+@use('App\Enums\Currency')
 
 {{-- UC-23 Mengelola Data Member (FR-25) --}}
 @section('content')
@@ -45,7 +44,7 @@
                         <td class="px-4 py-3"><span class="block break-all">{{ $member->email }}</span><span class="block text-xs text-slate-600">{{ $member->phone ?: '—' }}</span></td>
                         <td class="px-4 py-3 text-right">{{ $member->inquiries_count }}</td>
                         <td class="px-4 py-3 text-right">{{ $member->orders_count }}</td>
-                        <td class="px-4 py-3 text-right whitespace-nowrap">{{ Order::rupiah($member->orders_total) }}</td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap">@if ($member->orders_total_idr)<span class="block">{{ Currency::Rupiah->format($member->orders_total_idr) }}</span>@endif @if ($member->orders_total_usd || ! $member->orders_total_idr)<span class="block">{{ Currency::Dolar->format($member->orders_total_usd) }}</span>@endif</td>
                         <td class="px-4 py-3">
                             <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ring-1 ring-inset {{ $member->is_active ? 'bg-emerald-100 text-emerald-900 ring-emerald-300' : 'bg-slate-200 text-slate-800 ring-slate-400' }}">{{ $member->is_active ? 'Aktif' : 'Nonaktif' }}</span>
                         </td>

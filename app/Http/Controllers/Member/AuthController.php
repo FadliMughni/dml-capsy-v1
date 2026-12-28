@@ -60,6 +60,6 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         return redirect()->route('member.orders.index')
-            ->with('success', 'Akun member berhasil dibuat. Selamat datang, '.$user->name.'!');
+            ->with('success', __('Akun member berhasil dibuat. Selamat datang, :name!', ['name' => $user->name]));
     }
 }

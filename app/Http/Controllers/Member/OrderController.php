@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Member;
 
 use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
+use App\Models\CompanyProfile;
 use App\Models\Order;
 use App\Services\OrderService;
+use App\Support\ShippingAddress;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -25,7 +27,7 @@ class OrderController extends Controller
     {
         $member = $request->user();
 
-        $orders = $member->orders()->active()->with('items')->latest()->get();
+        $orders = $member->orders()->active()->with(['items', 'shipmentUpdates'])->latest()->get();
         $member->load('unreadNotifications');
 
         $pendingInquiries = $member->inquiries()
@@ -62,7 +64,7 @@ class OrderController extends Controller
             'orders' => $orders,
             'activeStatus' => $status,
             'keyword' => $keyword,
-            'totalSpent' => (int) $request->user()->orders()->where('status', OrderStatus::Selesai->value)->sum('total'),
+            'totalSpent' => Order::totalsByCurrency($request->user()->orders()->where('status', OrderStatus::Selesai->value)),
         ]);
     }
 
@@ -71,12 +73,12 @@ class OrderController extends Controller
     {
         $this->ensureOwner($request, $order);
 
-        $order->load(['items', 'histories', 'inquiry:id,inquiry_number']);
+        $order->load(['items', 'histories', 'inquiry:id,inquiry_number', 'shipmentUpdates']);
 
         return view('member.orders.show', [
             'order' => $order,
-            'payment' => config('dml.payment'),
-            'companyProfile' => \App\Models\CompanyProfile::current(),
+            'payment' => $order->paymentAccount(),
+            'companyProfile' => CompanyProfile::current(),
         ]);
     }
 
@@ -84,12 +86,26 @@ class OrderController extends Controller
     public function confirm(Request $request, Order $order): RedirectResponse
     {
         $this->ensureOwner($request, $order);
-        $request->validate(['agree' => ['accepted']], ['agree.accepted' => 'Centang pernyataan persetujuan terlebih dahulu.']);
+        $request->validate(['agree' => ['accepted']], ['agree.accepted' => __('Centang pernyataan persetujuan terlebih dahulu.')]);
 
         $this->orders->confirm($order, $request->user());
 
         return redirect()->route('member.orders.show', $order)
-            ->with('success', 'Pesanan dikonfirmasi. Tim Marketing akan menetapkan ketentuan pemenuhan dan menerbitkan tagihan pembayaran.');
+            ->with('success', __('Pesanan dikonfirmasi. Tim Marketing akan menetapkan ketentuan pemenuhan dan menerbitkan tagihan pembayaran.'));
+    }
+
+    /** UC-08 — isi / perbaiki alamat pengiriman sebelum mengonfirmasi. */
+    public function updateAddress(Request $request, Order $order): RedirectResponse
+    {
+        $this->ensureOwner($request, $order);
+        $data = $request->validate(ShippingAddress::rules($order->shipment_mode, true), ShippingAddress::messages());
+
+        $this->orders->updateAddress($order, $request->user(), $data);
+
+        return redirect()->route('member.orders.show', $order)
+            ->with('success', $order->address_needs_review
+                ? __('Alamat tersimpan. Tim Marketing mengecek ongkos kirimnya, lalu Anda menerima notifikasi untuk mengonfirmasi.')
+                : __('Alamat tersimpan.'));
     }
 
     /** UC-09 — unggah bukti pembayaran. */
@@ -101,19 +117,19 @@ class OrderController extends Controller
             'payment_sender_name' => ['required', 'string', 'max:150'],
             'payment_transfer_date' => ['required', 'date', 'before_or_equal:today'],
         ], [
-            'payment_proof.required' => 'Pilih berkas bukti pembayaran.',
-            'payment_proof.mimes' => 'Bukti pembayaran harus berupa gambar (JPG, PNG, WEBP) atau PDF.',
-            'payment_proof.max' => 'Ukuran berkas maksimal 2 MB.',
-            'payment_proof.uploaded' => 'Berkas gagal diunggah. Pastikan ukurannya maksimal 2 MB.',
-            'payment_sender_name.required' => 'Nama pemilik rekening pengirim wajib diisi.',
-            'payment_transfer_date.required' => 'Tanggal transfer wajib diisi.',
-            'payment_transfer_date.before_or_equal' => 'Tanggal transfer tidak boleh melewati hari ini.',
+            'payment_proof.required' => __('Pilih berkas bukti pembayaran.'),
+            'payment_proof.mimes' => __('Bukti pembayaran harus berupa gambar (JPG, PNG, WEBP) atau PDF.'),
+            'payment_proof.max' => __('Ukuran berkas maksimal 2 MB.'),
+            'payment_proof.uploaded' => __('Berkas gagal diunggah. Pastikan ukurannya maksimal 2 MB.'),
+            'payment_sender_name.required' => __('Nama pemilik rekening pengirim wajib diisi.'),
+            'payment_transfer_date.required' => __('Tanggal transfer wajib diisi.'),
+            'payment_transfer_date.before_or_equal' => __('Tanggal transfer tidak boleh melewati hari ini.'),
         ]);
 
         $this->orders->uploadPaymentProof($order, $request->user(), $request->file('payment_proof'), $data);
 
         return redirect()->route('member.orders.show', $order)
-            ->with('success', 'Bukti pembayaran terkirim. Tim Marketing akan memverifikasinya (biasanya kurang dari 1 hari kerja).');
+            ->with('success', __('Bukti pembayaran terkirim. Tim Marketing akan memverifikasinya (biasanya kurang dari 1 hari kerja).'));
     }
 
     /** FR-31 — notifikasi perubahan status pesanan untuk member. */
@@ -139,7 +155,7 @@ class OrderController extends Controller
     {
         $request->user()->unreadNotifications()->update(['read_at' => now()]);
 
-        return back()->with('success', 'Semua notifikasi ditandai sudah dibaca.');
+        return back()->with('success', __('Semua notifikasi ditandai sudah dibaca.'));
     }
 
     /** Lihat bukti bayar / foto Proof of Delivery milik sendiri. */

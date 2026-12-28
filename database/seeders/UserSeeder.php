@@ -16,8 +16,11 @@ class UserSeeder extends Seeder
             ['name' => 'Budi Gudang', 'email' => 'gudang@dml.test', 'roles' => [UserRole::Gudang]],
             // Multi-peran: satu orang memegang Marketing sekaligus Gudang.
             ['name' => 'Sari Supervisor', 'email' => 'supervisor@dml.test', 'roles' => [UserRole::Marketing, UserRole::Gudang]],
+            // Semua member adalah pembeli luar negeri (fiktif): Vietnam dan Jerman.
             ['name' => 'Member Demo', 'email' => 'member@dml.test', 'roles' => [UserRole::Member],
-                'company' => 'PT Sepatu Nusantara Abadi', 'phone' => '081234567890'],
+                'company' => 'Contoh Footwear Co., Ltd.', 'phone' => '+84 90 123 4567'],
+            ['name' => 'Buyer Demo', 'email' => 'buyer@dml.test', 'roles' => [UserRole::Member],
+                'company' => 'Contoh Import GmbH', 'phone' => '+49 151 23456789'],
         ];
 
         foreach ($accounts as $account) {

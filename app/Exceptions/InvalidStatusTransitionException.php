@@ -17,8 +17,9 @@ class InvalidStatusTransitionException extends RuntimeException
         return new self("Anda tidak berwenang mengubah status inquiry menjadi \"{$to->label()}\".");
     }
 
-    public static function precondition(string $message): self
+    /** Pesan mengikuti bahasa pengguna (Backoffice selalu Indonesia, Member Portal sesuai pilihan). */
+    public static function precondition(string $message, array $replace = []): self
     {
-        return new self($message);
+        return new self(__($message, $replace));
     }
 }

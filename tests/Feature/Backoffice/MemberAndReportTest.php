@@ -27,7 +27,7 @@ class MemberAndReportTest extends TestCase
 
     public function test_marketing_can_view_edit_and_deactivate_member(): void
     {
-        $this->actingAs($this->marketing)->get(route('backoffice.marketing.members.index', ['q' => 'Sepatu']))
+        $this->actingAs($this->marketing)->get(route('backoffice.marketing.members.index', ['q' => 'Footwear']))
             ->assertOk()->assertSee('Member Demo')->assertDontSee('Budi Gudang');
 
         $this->get(route('backoffice.marketing.members.show', $this->member))->assertOk()

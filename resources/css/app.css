@@ -109,3 +109,119 @@ html.theme-light {
     .peer:focus-visible + .chip { @apply ring-2 ring-red-400 ring-offset-2 ring-offset-page; }
     .tag { @apply inline-flex items-center rounded-md bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-200; }
 }
+
+/* ---------- Pelacakan pengiriman (Member Portal) ---------- */
+@layer components {
+    .shipment-scene { @apply relative mt-5 h-20 overflow-hidden sm:h-24; }
+    .shipment-truck { @apply absolute bottom-2 z-10 w-16 -translate-x-1/2 sm:w-24; }
+    .shipment-truck.is-flying { @apply bottom-7 sm:bottom-9; }
+    /* Laut menempati kolom ke-3 dan ke-4 dari enam titik rute ekspor. */
+    .shipment-sea {
+        @apply absolute inset-y-auto bottom-0 left-1/3 z-20 h-3 w-1/3 opacity-90 sm:h-4;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='16'%3E%3Cpath d='M0 4q6-6 12 0t12 0v12H0z' fill='%230284c7'/%3E%3Cpath d='M0 9q6-5 12 0t12 0' fill='none' stroke='%237dd3fc' stroke-opacity='.6'/%3E%3C/svg%3E") repeat-x 0 0;
+    }
+    .shipment-clouds { @apply absolute inset-y-0 left-1/3 w-1/3; }
+    .shipment-clouds span { @apply absolute h-2 w-9 rounded-full bg-slate-600/50; }
+    .shipment-clouds span:nth-child(1) { @apply left-0 top-2; }
+    .shipment-clouds span:nth-child(2) { @apply left-1/2 top-6 w-6; }
+    .shipment-clouds span:nth-child(3) { @apply left-3/4 top-1 w-7; }
+    .shipment-road {
+        @apply absolute inset-x-0 bottom-0 h-3 rounded-full bg-slate-700;
+        background-image: repeating-linear-gradient(90deg, #fbbf24 0 14px, transparent 14px 32px);
+        background-size: 32px 2px;
+        background-position: 0 50%;
+        background-repeat: repeat-x;
+    }
+    .shipment-box { @apply absolute bottom-4 w-4 -translate-x-1/2 rounded-xs border sm:bottom-6 sm:w-5; aspect-ratio: 1; background: linear-gradient(90deg, #d6a56a 38%, #b98046 38% 62%, #d6a56a 62%); border-color: #92602c; }
+    .shipment-check { @apply absolute top-0 z-30 flex h-7 w-7 -translate-x-1/2 items-center justify-center rounded-full bg-emerald-600 text-sm font-black text-onaccent ring-2 ring-white; }
+
+    /* Barang diturunkan di tujuan: truk berhenti di --x, gudang pembeli tepat di belakangnya */
+    .shipment-arrival { @apply absolute inset-0; --start: 2.3s; }
+    .shipment-arrival.is-replay { --start: .5s; }
+    .arrival-building { @apply absolute bottom-2 h-16 sm:h-20; aspect-ratio: 110 / 76; right: calc(100% - var(--x) + 4.5rem); }
+    .arrival-building .shipment-box { @apply bottom-1; }
+    .arrival-building .shipment-box.is-top { @apply bottom-5 sm:bottom-6; }
+    .arrival-building .shipment-check { @apply -top-1 left-1/2; }
+    .arrival-label { @apply absolute bottom-5 left-0 text-right text-xs font-bold leading-tight text-emerald-300 sm:bottom-9 sm:text-sm; right: calc(100% - var(--x) + 10.8rem); }
+    .shipment-scene:not(.is-moving) .shipment-wind { opacity: 0; }
+    .shipment-sea, .shipment-clouds { transition: opacity .4s; }
+    .shipment-scene:has(.shipment-arrival) :is(.shipment-sea, .shipment-clouds) { opacity: 0; }
+    @media (width >= 40rem) {
+        .arrival-building { right: calc(100% - var(--x) + 6rem); }
+        .arrival-label { right: calc(100% - var(--x) + 14.25rem); }
+    }
+
+    /* Barang masih di gudang */
+    .warehouse-building { @apply absolute bottom-2 left-0 h-16 sm:h-20; }
+    .warehouse-loading .shipment-box { @apply bottom-3; left: 26%; }
+    .warehouse-loading .shipment-box:nth-of-type(2) { left: 38%; }
+    .warehouse-loading .shipment-box:nth-of-type(3) { left: 50%; }
+    .warehouse-line { @apply mx-auto mt-5 block w-full max-w-lg; }
+    .warehouse-item { transform: translateX(32px); }
+    .warehouse-item:nth-of-type(2) { transform: translateX(140px); }
+    .warehouse-item:nth-of-type(3) { transform: translateX(188px); }
+    .warehouse-sole, .warehouse-item:nth-of-type(n + 2) .warehouse-raw { opacity: 0; }
+    .warehouse-item:nth-of-type(n + 2) .warehouse-sole { opacity: 1; }
+
+    /* Pesanan selesai */
+    .complete-box, .complete-check, .complete-confetti { transform-box: fill-box; transform-origin: center; }
+    .complete-check path { stroke-dasharray: 1; }
+
+    .shipment-wheel { transform-box: fill-box; transform-origin: center; }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .shipment-truck { transition: bottom .7s ease-in-out; }
+        .shipment-check { animation: complete-pop .45s cubic-bezier(.3,1.6,.6,1) both; }
+        /* Satu barang menempuh jalur 6 detik dan melewati mesin cetak tepat di sepertiganya, saat mesin menekan. */
+        .warehouse-item { animation: warehouse-item 6s linear infinite; }
+        .warehouse-item .warehouse-raw { animation: warehouse-raw 6s linear infinite; }
+        .warehouse-item .warehouse-sole { animation: warehouse-sole 6s linear infinite; }
+        .warehouse-item:nth-of-type(2), .warehouse-item:nth-of-type(2) > * { animation-delay: -2s; }
+        .warehouse-item:nth-of-type(3), .warehouse-item:nth-of-type(3) > * { animation-delay: -4s; }
+        .warehouse-press { animation: warehouse-press 2s ease-in-out infinite; }
+        .warehouse-belt { animation: warehouse-belt .46s linear infinite; }
+        .warehouse-loading .shipment-box { animation: warehouse-load 3.6s linear infinite; }
+        .warehouse-loading .shipment-box:nth-of-type(2) { animation-delay: -1.2s; }
+        .warehouse-loading .shipment-box:nth-of-type(3) { animation-delay: -2.4s; }
+        .complete-box { animation: complete-drop .5s cubic-bezier(.4,1.4,.6,1) both; }
+        .complete-check { animation: complete-pop .45s .45s cubic-bezier(.3,1.6,.6,1) both; }
+        .complete-check path { animation: complete-draw .4s .8s ease-out both; }
+        .complete-confetti { animation: complete-burst .9s .55s cubic-bezier(.1,.8,.3,1) both; }
+        .arrival-building { animation: arrival-show .4s ease-out both; }
+        .arrival-building .shipment-box { animation: arrival-box .8s ease-in-out both; animation-delay: calc(var(--start) + var(--i) * .7s); }
+        .arrival-building .shipment-check, .arrival-label { animation: complete-pop .45s cubic-bezier(.3,1.6,.6,1) both; animation-delay: calc(var(--start) + 2.4s); }
+        .is-waiting * { animation-play-state: paused !important; }
+        .is-done * { animation: none !important; }
+        .is-moving .shipment-road { animation: shipment-road .7s linear infinite; }
+        .is-moving .shipment-wheel { animation: shipment-spin .7s linear infinite; }
+        .is-moving .shipment-body { animation: shipment-bounce .5s ease-in-out infinite alternate; }
+        .is-moving .is-sailing .shipment-body { animation: shipment-sail 1.8s ease-in-out infinite alternate; transform-origin: 48px 50px; }
+        .is-moving .is-flying .shipment-body { animation: shipment-fly 1.6s ease-in-out infinite alternate; }
+        .is-moving .shipment-sea { animation: shipment-sea 1.4s linear infinite; }
+        .is-moving .shipment-clouds span { animation: shipment-clouds 5s linear infinite; }
+        .is-moving .shipment-wind path { animation: shipment-wind .9s ease-out infinite; }
+        .is-moving .shipment-wind path:nth-child(2) { animation-delay: .25s; }
+        .is-moving .shipment-wind path:nth-child(3) { animation-delay: .5s; }
+    }
+}
+@keyframes warehouse-item { from { transform: translateX(14px); } to { transform: translateX(248px); } }
+@keyframes warehouse-raw { 0%, 33% { opacity: 1; } 34%, 100% { opacity: 0; } }
+@keyframes warehouse-sole { 0%, 33% { opacity: 0; } 34%, 100% { opacity: 1; } }
+@keyframes warehouse-press { 0%, 10% { transform: translateY(14px); } 35%, 75% { transform: none; } 100% { transform: translateY(14px); } }
+@keyframes warehouse-belt { to { stroke-dashoffset: -18px; } }
+@keyframes warehouse-load { from { left: 14%; opacity: 0; } 12% { opacity: 1; } 92% { opacity: 1; } to { left: 74%; opacity: 0; } }
+@keyframes arrival-show { from { opacity: 0; } }
+/* Keluar dari belakang truk di permukaan jalan, lalu naik ke tumpukan bila perlu. */
+@keyframes arrival-box { from { left: calc(100% + 2.5rem); bottom: .25rem; opacity: 0; } 12% { opacity: 1; } 50% { bottom: .25rem; } }
+@keyframes complete-drop { from { opacity: 0; transform: translateY(-24px); } }
+@keyframes complete-pop { from { opacity: 0; scale: 0; } }
+@keyframes complete-draw { from { stroke-dashoffset: 1; } }
+@keyframes complete-burst { from { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(-160deg); } }
+@keyframes shipment-road { to { background-position: -32px 50%; } }
+@keyframes shipment-spin { to { transform: rotate(360deg); } }
+@keyframes shipment-bounce { to { transform: translateY(-1.5px); } }
+@keyframes shipment-sail { from { transform: rotate(-1.2deg); } to { transform: translateY(-2px) rotate(1.2deg); } }
+@keyframes shipment-fly { from { transform: translateY(1.5px) rotate(-3deg); } to { transform: translateY(-2.5px) rotate(-3deg); } }
+@keyframes shipment-sea { to { background-position: -24px 0; } }
+@keyframes shipment-clouds { from { opacity: 0; transform: translateX(24px); } 30%, 70% { opacity: 1; } to { opacity: 0; transform: translateX(-24px); } }
+@keyframes shipment-wind { from { opacity: 0; transform: translateX(6px); } 40% { opacity: 1; } to { opacity: 0; transform: translateX(-8px); } }

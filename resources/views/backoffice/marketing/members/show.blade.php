@@ -2,7 +2,6 @@
 @section('title', 'Member '.$member->name)
 @section('heading', 'Detail Member')
 
-@use('App\Models\Order')
 
 @section('content')
 <nav class="text-sm mb-4" aria-label="Breadcrumb">
@@ -41,7 +40,7 @@
                     <li class="px-5 py-3 flex flex-col sm:flex-row sm:items-center gap-2">
                         <a href="{{ route('backoffice.marketing.orders.show', $order) }}" class="font-mono font-semibold text-red-700 hover:underline">{{ $order->order_number }}</a>
                         <span class="text-slate-700 sm:flex-1">{{ $order->itemsSummary() }}</span>
-                        <span class="font-semibold whitespace-nowrap">{{ Order::rupiah($order->total) }}</span>
+                        <span class="font-semibold whitespace-nowrap">{{ $order->money($order->total) }}</span>
                         @include('backoffice.partials.status-badge', ['status' => $order->status])
                     </li>
                 @empty

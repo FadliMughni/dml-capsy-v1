@@ -3,12 +3,15 @@
 namespace App\Models;
 
 use App\Enums\InquiryStatus;
+use App\Enums\VerificationResult;
+use App\Support\WhatsAppNumber;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Str;
 
 class Inquiry extends Model
 {
@@ -68,7 +71,7 @@ class Inquiry extends Model
         $result = $this->relationLoaded('latestVerification') ? $this->latestVerification?->result : $this->latestVerification()->value('result');
         $value = $result instanceof \BackedEnum ? $result->value : $result;
 
-        return $value === \App\Enums\VerificationResult::TidakTersedia->value;
+        return $value === VerificationResult::TidakTersedia->value;
     }
 
     /** FR-32: riwayat status (terlama → terbaru). */
@@ -159,7 +162,7 @@ class Inquiry extends Model
         $this->product_id = $items->firstWhere('product_id', '!=', null)?->product_id;
         $this->product_name = $items->count() === 1
             ? $first->product_name
-            : \Illuminate\Support\Str::limit($first->product_name, 120).' + '.($items->count() - 1).' produk lain';
+            : Str::limit($first->product_name, 120).' + '.($items->count() - 1).' produk lain';
         $this->quantity = (int) $items->sum('quantity');
         $this->unit = $units->count() === 1 ? $units->first() : 'unit (campuran)';
         $this->size = $items->count() === 1 ? $first->size : null;
@@ -167,20 +170,10 @@ class Inquiry extends Model
         $this->notes = $items->count() === 1 ? $first->notes : null;
     }
 
-    /** Normalisasi nomor telepon Indonesia ke format wa.me (62xxx). */
+    /** Nomor telepon ke format wa.me (kode negara tanpa +). */
     public static function normalizeWhatsAppNumber(string $phone): string
     {
-        $clean = preg_replace('/[^0-9]/', '', $phone);
-
-        if (str_starts_with($clean, '0')) {
-            return '62'.substr($clean, 1);
-        }
-
-        if (str_starts_with($clean, '8')) {
-            return '62'.$clean;
-        }
-
-        return $clean;
+        return WhatsAppNumber::normalize($phone);
     }
 
     /**

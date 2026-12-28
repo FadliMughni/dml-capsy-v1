@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\CompanyProfile;
 use App\Models\ProductCategory;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -21,6 +22,11 @@ class AppServiceProvider extends ServiceProvider
         if (env('VERCEL')) {
             URL::forceScheme('https');
         }
+
+        // Member Portal baru diterjemahkan ke Inggris: teks yang belum ada di zh/ru memakai versi Inggris, bukan Indonesia.
+        Lang::handleMissingKeysUsing(fn (string $key, array $replace, ?string $locale) => in_array($locale ?? app()->getLocale(), ['zh', 'ru'], true)
+            ? Lang::get($key, [], 'en')
+            : $key);
 
         // Layout publik membaca kontak & kategori dari database (PBI 24).
         // Halaman yang sudah mengirim $companyProfile tidak memicu query tambahan.

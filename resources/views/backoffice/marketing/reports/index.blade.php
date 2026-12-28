@@ -1,8 +1,7 @@
 @extends('layouts.backoffice')
 @section('title', 'Rekapitulasi & Laporan')
 @section('heading', 'Rekapitulasi & Laporan Pesanan')
-
-@use('App\Models\Order')
+@use('App\Enums\Currency')
 
 {{-- UC-24 Melihat Rekapitulasi dan Laporan Pesanan (FR-26) --}}
 @section('content')
@@ -32,17 +31,18 @@
 
 <p class="mb-4 text-sm text-slate-700">Periode <strong>{{ $from->translatedFormat('d M Y') }}</strong> – <strong>{{ $to->translatedFormat('d M Y') }}</strong></p>
 
+@php($money = fn (array $totals) => $totals ? array_map(fn ($row) => $row[0]->format($row[1]), $totals) : Currency::Dolar->format(0))
 <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5 mb-6">
     @foreach ([
         ['Inquiry masuk', number_format($inquiryTotal, 0, ',', '.'), null],
         ['Pesanan dibuat', number_format($orderTotal, 0, ',', '.'), $conversionRate !== null ? 'Konversi '.str_replace('.', ',', $conversionRate).'% dari inquiry' : null],
-        ['Nilai pesanan', Order::rupiah($orderValue), 'tidak termasuk pesanan batal'],
-        ['Pembayaran diterima', Order::rupiah($paidValue), 'diverifikasi pada periode ini'],
+        ['Nilai pesanan', $money($orderValue), 'tidak termasuk pesanan batal'],
+        ['Pembayaran diterima', $money($paidValue), 'diverifikasi pada periode ini'],
         ['Rata-rata waktu pemenuhan', $avgFulfillmentDays !== null ? str_replace('.', ',', $avgFulfillmentDays).' hari' : '—', $deliveredCount.' pesanan diterima'],
     ] as [$label, $value, $hint])
         <div class="bg-white rounded-xl border border-slate-200 p-4">
             <p class="text-xs font-semibold uppercase tracking-wide text-slate-600">{{ $label }}</p>
-            <p class="mt-1 text-xl font-extrabold">{{ $value }}</p>
+            <p class="mt-1 text-xl font-extrabold">@foreach ((array) $value as $line)<span class="block">{{ $line }}</span>@endforeach</p>
             @if ($hint)<p class="mt-0.5 text-xs text-slate-600">{{ $hint }}</p>@endif
         </div>
     @endforeach
@@ -85,7 +85,7 @@
                         <td class="px-4 py-3 font-mono font-semibold whitespace-nowrap"><a href="{{ route('backoffice.marketing.orders.show', $order) }}" class="text-red-700 hover:underline">{{ $order->order_number }}</a></td>
                         <td class="px-4 py-3 whitespace-nowrap">{{ $order->created_at->translatedFormat('d M Y') }}</td>
                         <td class="px-4 py-3">{{ $order->member?->name }}<span class="block text-xs text-slate-600">{{ $order->member?->company }}</span></td>
-                        <td class="px-4 py-3 text-right whitespace-nowrap font-semibold">{{ Order::rupiah($order->total) }}</td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap font-semibold">{{ $order->money($order->total) }}</td>
                         <td class="px-4 py-3">@include('backoffice.partials.status-badge', ['status' => $order->status])</td>
                         <td class="px-4 py-3 text-right whitespace-nowrap">{{ $order->fulfillmentDays() !== null ? str_replace('.', ',', $order->fulfillmentDays()).' hari' : '—' }}</td>
                     </tr>

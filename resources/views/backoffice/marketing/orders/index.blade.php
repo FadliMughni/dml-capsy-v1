@@ -2,7 +2,6 @@
 @section('title', 'Pesanan Member')
 @section('heading', 'Pesanan Member')
 
-@use('App\Models\Order')
 
 @section('content')
 @php
@@ -13,7 +12,7 @@
 ], fn ($a) => $a[0] > 0);
 @endphp
 @if ($alerts)
-    <div class="mb-5 grid gap-3 md:grid-cols-3">
+    <div class="mb-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         @foreach ($alerts as [$count, $label, $query, $classes])
             <a href="{{ route('backoffice.marketing.orders.index', $query) }}" class="flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm {{ $classes }}">
                 <span><strong>{{ $count }}</strong> {{ $label }}</span><span class="font-semibold">&rarr;</span>
@@ -73,9 +72,10 @@
                             <span class="block text-xs text-slate-600">{{ $order->member->company ?: '—' }}</span>
                         </td>
                         <td class="px-4 py-3">{{ $order->itemsSummary() }}</td>
-                        <td class="px-4 py-3 text-right whitespace-nowrap font-semibold">{{ Order::rupiah($order->total) }}</td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap font-semibold">{{ $order->money($order->total) }}</td>
                         <td class="px-4 py-3">@include('backoffice.partials.status-badge', ['status' => $order->status])
-                            <span class="mt-1 block text-xs text-slate-600">Bayar: {{ $order->payment_status->label() }}{{ $order->is_indent ? " · Indent" : "" }}</span></td>
+                            <span class="mt-1 block text-xs text-slate-600">Bayar: {{ $order->payment_status->label() }}{{ $order->is_indent ? " · Indent" : "" }}</span>
+                            @if ($order->address_needs_review)<span class="mt-1 block text-xs font-semibold text-amber-900">Alamat baru — cek ongkir</span>@endif</td>
                         <td class="px-4 py-3 text-right">
                             <a href="{{ route('backoffice.marketing.orders.show', $order) }}" class="font-semibold text-red-700 hover:underline whitespace-nowrap">Detail<span class="sr-only"> {{ $order->order_number }}</span></a>
                         </td>
